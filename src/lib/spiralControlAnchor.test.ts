@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { spiralControlAnchor } from "./spiralControlAnchor";
 import { createRibbonFocus, advanceRibbonFocus } from "./ribbonFocus";
-import { getRibbonCameraZoom, ribbonOrbitPosition } from "./ribbonOrbit";
+import { getPhoneFraming, getRibbonCameraZoom, ribbonOrbitPosition } from "./ribbonOrbit";
 
 test("the control stays on the transformed spiral axis at camera height throughout focus and return", () => {
   const point = new THREE.Vector3();
@@ -85,5 +85,27 @@ test("the ribbon camera preserves projected proportions across live resize and r
       const fraction = projectedWidth(point) * width / shortSide;
       assert.ok(Math.abs(fraction - reference[index]) < 1e-10, `${width}x${height}`);
     });
+  }
+});
+
+test("closer phone framing follows the short side and blends into tablet framing", () => {
+  for (const [width, height] of [[320, 568], [360, 800], [402, 874], [420, 912], [440, 1000]]) {
+    const amount = getPhoneFraming(width, height, true);
+    assert.equal(amount, 1);
+    assert.equal(getPhoneFraming(height, width, true), amount);
+    assert.equal(getPhoneFraming(width, height, false), 0);
+    const portrait = getRibbonCameraZoom(width, height, height + 200, amount) * (height + 200);
+    const landscape = getRibbonCameraZoom(height, width, width + 200, amount) * (width + 200);
+    assert.ok(Math.abs(portrait - landscape) < 1e-9);
+    assert.ok(Math.abs(portrait / width - 1.36) < 1e-9);
+  }
+  assert.equal(getPhoneFraming(590, 950, true), 0.5);
+  assert.equal(getPhoneFraming(740, 950, true), 0);
+  assert.equal(getPhoneFraming(744, 1133, true), 0);
+  let lastZoom = 0;
+  for (let width = 440; width <= 740; width++) {
+    const zoom = getRibbonCameraZoom(width, 1133, 1333, getPhoneFraming(width, 1133, true));
+    assert.ok(zoom >= lastZoom, `widening at ${width}px should not shrink the scene`);
+    lastZoom = zoom;
   }
 });

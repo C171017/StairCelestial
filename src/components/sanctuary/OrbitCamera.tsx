@@ -4,17 +4,24 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, type RefObject } from "react";
 import type { PerspectiveCamera } from "three";
 import { getArtworkViewportSize } from "@/lib/eyeControlMetrics";
+import type { PhonePortalFraming } from "@/lib/portalPresentation";
 import type { RibbonMotionSnapshot } from "@/lib/ribbonMotion";
-import { getRibbonCameraZoom, ribbonOrbitPosition } from "@/lib/ribbonOrbit";
+import { getPhoneFraming, getRibbonCameraZoom, ribbonOrbitPosition } from "@/lib/ribbonOrbit";
 
-export function OrbitCamera({ orbit }: { orbit: RefObject<RibbonMotionSnapshot> }) {
+export function OrbitCamera({ orbit, touchViewport, phoneFraming }: {
+  orbit: RefObject<RibbonMotionSnapshot>;
+  touchViewport: boolean;
+  phoneFraming: RefObject<PhonePortalFraming>;
+}) {
   const { camera, size } = useThree();
   useLayoutEffect(() => {
     if (!size.width || !size.height) return;
     const viewport = getArtworkViewportSize(size.width, size.height);
-    (camera as PerspectiveCamera).zoom = getRibbonCameraZoom(viewport.width, viewport.height, size.height);
+    const amount = getPhoneFraming(viewport.width, viewport.height, touchViewport);
+    phoneFraming.current = { amount, canvasToViewportY: size.height / viewport.height };
+    (camera as PerspectiveCamera).zoom = getRibbonCameraZoom(viewport.width, viewport.height, size.height, amount);
     camera.updateProjectionMatrix();
-  }, [camera, size.width, size.height]);
+  }, [camera, phoneFraming, size.width, size.height, touchViewport]);
 
   // Input -> camera -> projection-dependent controls, all before rendering.
   useFrame(({ camera, gl }) => {

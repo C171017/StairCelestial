@@ -24,7 +24,7 @@ import { OrbitSky } from "./OrbitSky";
 import { OrbitCamera } from "./OrbitCamera";
 import { floatDoorSupport, FLOATING_DOOR_COUNT, readReviewSeed } from "@/lib/floatingDoor";
 import { fitDoorSupport, getDoorBase } from "@/lib/doorSupport";
-import { doorPresentationSamples } from "@/lib/portalPresentation";
+import { doorPresentationSamples, type PhonePortalFraming } from "@/lib/portalPresentation";
 import { AdaptiveQuality } from "./AdaptiveQuality";
 
 const FOCUS_POSITION = { x: 0, y: 2.3, z: 4.2 };
@@ -73,7 +73,12 @@ function Ready({ ready, onReady }: { ready: boolean; onReady: () => void }) {
   return null;
 }
 
-function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame }: Pick<Props, "active" | "selection" | "onSelect"> & { motion: RefObject<RibbonMotionSnapshot>; orbit: RefObject<RibbonMotionSnapshot>; ribbonFrame: RefObject<THREE.Group | null> }) {
+function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, phoneFraming }: Pick<Props, "active" | "selection" | "onSelect"> & {
+  motion: RefObject<RibbonMotionSnapshot>;
+  orbit: RefObject<RibbonMotionSnapshot>;
+  ribbonFrame: RefObject<THREE.Group | null>;
+  phoneFraming: RefObject<PhonePortalFraming>;
+}) {
   // Prepare every shape before entry so scrolling into another occurrence
   // cannot suspend the visible world.
   const doorModels = useGLTF(doorModelUrls);
@@ -158,7 +163,7 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame }
       const maskId = ((occurrence % slots.length) + slots.length) % slots.length + 1;
       return <group key={occurrence} position={support.position} rotation={[0, support.yaw, 0]} scale={support.scale}>
         <ProjectArtifact focusSide={focusSide} maskId={maskId} study={doorStudies[studyIndex]} project={sanctuaryProjects[index]} selected={selected} enabled={active && (!selection || selected)} dimmed={!!selection && !selected}
-          presentation={{ obstacle: focusObstacle.group, root: scrollGroup, samples: presentationSamples }}
+          presentation={{ obstacle: focusObstacle.group, root: scrollGroup, samples: presentationSamples, phoneFraming }}
           compact={compact} onSelect={() => {
             if (selected) window.open(sanctuaryProjects[index].url, "_blank", "noopener,noreferrer");
             else onSelect({ index, turn: placement.turn, occurrence });
@@ -168,26 +173,27 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame }
   </group></group>;
 }
 
-function Content(props: Props) {
+function Content(props: Props & { touchViewport: boolean }) {
   const [skyReady, setSkyReady] = useState(false);
   const handleSkyReady = useCallback(() => setSkyReady(true), []);
   const [environmentReady, setEnvironmentReady] = useState(false);
   const handleEnvironmentReady = useCallback(() => setEnvironmentReady(true), []);
   const ribbonFrame = useRef<THREE.Group>(null);
+  const phoneFraming = useRef<PhonePortalFraming>({ amount: 0, canvasToViewportY: 1 });
   const reflectionScene = useRef<THREE.Scene | null>(null);
   const { active, selection, onSelect } = props;
   const onNavigate = useCallback(() => onSelect(null), [onSelect]);
   const { motion, orbit, atmosphere } = useRibbonMotion({ enabled: active, paused: selection !== null, onUserNavigate: onNavigate });
   return <>
     <AdaptiveQuality enabled={active} />
-    <OrbitCamera orbit={orbit} />
+    <OrbitCamera orbit={orbit} touchViewport={props.touchViewport} phoneFraming={phoneFraming} />
     <StudioLight atmosphere={atmosphere} reflectionScene={reflectionScene} onReady={handleEnvironmentReady} />
     <PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} />
     <Suspense fallback={null}>
       {/* Finish the immutable sky before allowing the entrance to reveal it. */}
       <OrbitSky onReady={handleSkyReady} atmosphere={atmosphere} reflectionScene={reflectionScene} />
       <IntroSceneReveal>
-        <RibbonWorld {...props} motion={motion} orbit={orbit} ribbonFrame={ribbonFrame} />
+        <RibbonWorld {...props} motion={motion} orbit={orbit} ribbonFrame={ribbonFrame} phoneFraming={phoneFraming} />
       </IntroSceneReveal>
       <Ready ready={skyReady && environmentReady} onReady={props.onReady} />
     </Suspense>
@@ -215,5 +221,5 @@ export function SanctuaryScene(props: Props) {
       // Preserve the full sky detail in the tinted cast-glass portals.
       gl.transmissionResolutionScale = 0.85;
       gl.setClearColor("#dceaf0");
-    }}><Content {...props} /></Canvas>;
+    }}><Content {...props} touchViewport={nativeViewport} /></Canvas>;
 }

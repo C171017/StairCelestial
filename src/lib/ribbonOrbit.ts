@@ -12,9 +12,15 @@ export function syncRibbonOrbit(motion: RibbonMotionSnapshot, orbit: RibbonMotio
 export const ORBIT_RADIUS = 24;
 export const ORBIT_HEIGHT = 5.2;
 
-/** Frame the whole sculpture collection against the shorter viewport side. */
-export function getRibbonCameraZoom(viewportWidth: number, viewportHeight: number, canvasHeight: number) {
-  return Math.min(viewportWidth, viewportHeight) / canvasHeight;
+/** Blend out the phone framing as a touch viewport opens toward tablet size. */
+export function getPhoneFraming(viewportWidth: number, viewportHeight: number, touchViewport: boolean) {
+  return touchViewport ? 1 - THREE.MathUtils.smoothstep(Math.min(viewportWidth, viewportHeight), 440, 740) : 0;
+}
+
+/** Frame against the shorter side so rotation preserves object sizes. */
+export function getRibbonCameraZoom(viewportWidth: number, viewportHeight: number, canvasHeight: number, phoneFraming = 0) {
+  const shortSide = Math.min(viewportWidth, viewportHeight);
+  return shortSide / canvasHeight * (1 + 0.36 * phoneFraming);
 }
 
 /** Wrap only the trigonometric input, never the accumulated navigation state. */

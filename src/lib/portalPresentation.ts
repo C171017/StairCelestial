@@ -53,18 +53,37 @@ export function portalOcclusionVisibility(clearFraction: number, compact = false
     : THREE.MathUtils.smoothstep(clearFraction, 0.45, 0.8);
 }
 
-/** Fade before an opening becomes only a cropped sliver at a vertical edge. */
-export function portalViewportVisibility(samples: THREE.Vector3[], localToClip: THREE.Matrix4) {
+export type PhonePortalFraming = {
+  amount: number;
+  canvasToViewportY: number;
+};
+
+/** Fade before an opening becomes only a cropped sliver at the viewport edge. */
+export function portalViewportVisibility(
+  samples: THREE.Vector3[],
+  localToClip: THREE.Matrix4,
+  phoneFraming?: PhonePortalFraming,
+) {
   const projected = new THREE.Vector3();
-  let bottom = Infinity, top = -Infinity, inDepth = false;
+  let bottom = Infinity, top = -Infinity, left = Infinity, right = -Infinity, inDepth = false;
   for (const point of samples) {
     projected.copy(point).applyMatrix4(localToClip);
     bottom = Math.min(bottom, projected.y); top = Math.max(top, projected.y);
+    left = Math.min(left, projected.x); right = Math.max(right, projected.x);
     if (projected.z > -1 && projected.z < 1) inDepth = true;
   }
   if (!inDepth || !samples.length) return 0;
   const center = (bottom + top) / 2;
   const coverage = Math.max(0, Math.min(top, 1) - Math.max(bottom, -1)) / Math.max(top - bottom, 0.001);
-  return (1 - THREE.MathUtils.smoothstep(Math.abs(center), 0.79, 1.08))
+  const edge = (1 - THREE.MathUtils.smoothstep(Math.abs(center), 0.79, 1.08))
     * THREE.MathUtils.smoothstep(coverage, 0.25, 0.8);
+  if (!phoneFraming?.amount || !edge) return edge;
+
+  // The canvas extends behind mobile browser chrome. Frame portals within the
+  // visible area so outer turns can continue as ribbon without clipped doors.
+  const x = Math.abs((left + right) / 2);
+  const y = Math.abs(center) * phoneFraming.canvasToViewportY;
+  const horizontal = 1 - THREE.MathUtils.smoothstep(x, 0.76, 0.98);
+  const vertical = 1 - THREE.MathUtils.smoothstep(y, 0.71, 0.82);
+  return edge * THREE.MathUtils.lerp(1, horizontal * vertical, phoneFraming.amount);
 }

@@ -41,6 +41,22 @@ test("vertical viewport edges fade gradually before only a sliver remains", () =
   assert.equal(portalViewportVisibility(samples, transform), 0, "points beyond the camera depth range stay hidden");
 });
 
+test("phones fade outer portals using the visible height inside the padded canvas", () => {
+  const samples = [-0.1, 0.1].flatMap(x => [-0.1, 0.1].map(y => new THREE.Vector3(x, y, 0)));
+  const phone = { amount: 1, canvasToViewportY: 1.25 };
+  const transform = new THREE.Matrix4();
+  assert.equal(portalViewportVisibility(samples, transform, phone), 1);
+  transform.makeTranslation(0, 0.62, 0);
+  const partial = portalViewportVisibility(samples, transform, phone);
+  assert.ok(partial > 0 && partial < 1);
+  transform.makeTranslation(0, 0.68, 0);
+  assert.equal(portalViewportVisibility(samples, transform, phone), 0);
+  assert.equal(portalViewportVisibility(samples, transform, { ...phone, amount: 0.5 }), 0.5);
+  assert.equal(portalViewportVisibility(samples, transform, { ...phone, amount: 0 }), 1);
+  transform.makeTranslation(-0.99, 0, 0);
+  assert.equal(portalViewportVisibility(samples, transform, phone), 0);
+});
+
 test("compact views remove sliced openings while desktop retains gradual partial visibility", () => {
   assert.equal(portalOcclusionVisibility(6 / 9, true), 0, "one fully blocked sample row hides a compact portal");
   assert.ok(portalOcclusionVisibility(6 / 9) > 0, "desktop behavior remains unchanged");

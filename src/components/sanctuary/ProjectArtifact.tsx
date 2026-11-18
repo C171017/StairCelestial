@@ -6,14 +6,19 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, type RefObject } fro
 import * as THREE from "three";
 import type { SanctuaryProject } from "@/lib/sanctuaryContent";
 import type { DoorStudy } from "@/lib/doorStudies";
-import { createPortalOcclusionProbe, portalOcclusionVisibility, portalViewportVisibility } from "@/lib/portalPresentation";
+import { createPortalOcclusionProbe, portalOcclusionVisibility, portalViewportVisibility, type PhonePortalFraming } from "@/lib/portalPresentation";
 import { GlassDoor } from "./GlassDoor";
 import { ProjectSculpture } from "./ProjectSculpture";
 
 export function ProjectArtifact({ study, project, selected, enabled, onSelect, compact, dimmed, maskId, focusSide = 1, presentation }: {
   focusSide?: 1 | -1;
   study: DoorStudy; project: SanctuaryProject; selected: boolean; enabled: boolean; compact: boolean; dimmed: boolean; onSelect: () => void; maskId: number;
-  presentation?: { obstacle: THREE.Object3D; root: RefObject<THREE.Group | null>; samples: THREE.Vector3[] };
+  presentation?: {
+    obstacle: THREE.Object3D;
+    root: RefObject<THREE.Group | null>;
+    samples: THREE.Vector3[];
+    phoneFraming: RefObject<PhonePortalFraming>;
+  };
 }) {
   const sculpture = useRef<THREE.Group>(null);
   const pointerStart = useRef<[number, number] | null>(null);
@@ -39,7 +44,7 @@ export function ProjectArtifact({ study, project, selected, enabled, onSelect, c
       root.updateWorldMatrix(true, false);
       camera.getWorldPosition(cameraLocal); root.worldToLocal(cameraLocal);
       localToClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
-      const edge = portalViewportVisibility(presentation.samples, localToClip);
+      const edge = portalViewportVisibility(presentation.samples, localToClip, presentation.phoneFraming.current);
       presentationVisibility.current = edge > 0
         ? edge * portalOcclusionVisibility(measureOcclusion(presentation.obstacle, cameraLocal, presentation.samples), compact) : 0;
     }
