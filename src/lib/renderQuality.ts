@@ -8,7 +8,7 @@ export const RENDER_QUALITY_PROFILES = [
 ] as const;
 
 export type RenderQualityTier = 0 | 1 | 2 | 3 | 4;
-export type RenderQualityHints = { hardwareConcurrency?: number; deviceMemory?: number };
+export type RenderQualityHints = { hardwareConcurrency?: number; deviceMemory?: number; denseTouchDisplay?: boolean };
 export type FrameWindow = { meanMs: number; p90Ms: number; slowFraction: number; durationMs: number; frames: number };
 type BudgetTrial = {
   fromTier: RenderQualityTier;
@@ -44,6 +44,9 @@ const RECOVERY_COOLDOWN_MS = 20_000;
 
 /** Missing browser hints are unknown, not evidence of a weak device. */
 export function initialRenderQualityTier(hints: RenderQualityHints = {}): RenderQualityTier {
+  // Begin high-density touch canvases one step below the ceiling. Healthy
+  // frame windows can recover the full budget, including on iPads.
+  if (hints.denseTouchDisplay) return 1;
   const { hardwareConcurrency: cores, deviceMemory: memory } = hints;
   return cores && cores > 0 && cores <= 4 && memory && memory > 0 && memory <= 4 ? 1 : 0;
 }

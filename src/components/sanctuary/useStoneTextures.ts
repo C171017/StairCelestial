@@ -6,12 +6,18 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
 const base = "/textures/sanctuary/materials/Marble021_4K-JPG";
-const sources = [`${base}_Color-q98.webp`, `${base}_Roughness-q98.webp`, `${base}_Displacement-q98.webp`];
+const maps = ["Color", "Roughness", "Displacement"];
+const fullMaps = maps.map(kind => `${base}_${kind}-q98.webp`);
+const compactMaps = maps.map(kind => `${base}_${kind}-2k.webp`);
+
+export function preloadStoneTextures(mobile: boolean) {
+  useTexture.preload(mobile ? compactMaps : fullMaps);
+}
 
 /** Loader-owned maps are shared by all marble ribbon sections. Materials are
  * instance-owned; disposing them must not dispose these cached textures. */
-export function useStoneTextures() {
-  const textures = useTexture(sources);
+export function useStoneTextures(mobile: boolean) {
+  const textures = useTexture(mobile ? compactMaps : fullMaps);
   const { gl } = useThree();
   return useMemo(() => {
     textures.forEach((texture, index) => {

@@ -8,15 +8,22 @@ function random(occurrence: number, channel: number, arrangementSeed: number) {
 
 // Three doors per turn, with enough clearance for the largest door even on
 // the compact ribbon. Independent jitter cannot shrink a gap below this.
-export const MIN_DOOR_TURN_GAP = 0.28;
+export const MIN_DOOR_TURN_GAP = 0.25;
 const DOOR_TURN_STEP = 1 / 3;
 const DOOR_TURN_JITTER = DOOR_TURN_STEP - MIN_DOOR_TURN_GAP;
+export const MAX_DOOR_TURN_GAP = DOOR_TURN_STEP + DOOR_TURN_JITTER;
+// Yaw is relative to the opening camera sightline. Both faces are finished.
+export const DOOR_ANGLES_DEG = { yaw: 58, roll: 8, pitch: 4 } as const;
+const radians = Math.PI / 180;
 
 export function doorPlacement(occurrence: number, arrangementSeed = 0) {
   return {
     turn: occurrence * DOOR_TURN_STEP + (random(occurrence, 0, arrangementSeed) - 0.5) * DOOR_TURN_JITTER,
     lateral: (random(occurrence, 1, arrangementSeed) - 0.5) * 0.84,
-    yaw: (random(occurrence, 2, arrangementSeed) - 0.5) * Math.PI * 2,
+    yaw: (2 * random(occurrence, 2, arrangementSeed) - 1) * DOOR_ANGLES_DEG.yaw * radians,
+    reverse: random(occurrence, 5, arrangementSeed) < 0.5,
+    roll: (2 * random(occurrence, 6, arrangementSeed) - 1) * DOOR_ANGLES_DEG.roll * radians,
+    pitch: (2 * random(occurrence, 7, arrangementSeed) - 1) * DOOR_ANGLES_DEG.pitch * radians,
     scale: 0.72 + random(occurrence, 3, arrangementSeed) * 0.5,
   };
 }

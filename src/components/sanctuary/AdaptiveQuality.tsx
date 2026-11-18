@@ -4,11 +4,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
 import {
   createRenderQuality, pauseRenderQuality, renderQualityBudget, sampleRenderQuality,
-  type RenderQualityState,
+  type RenderQualityState, type RenderQualityHints,
 } from "@/lib/renderQuality";
 
 /** React only participates when a rendering budget changes, never per frame. */
-export function AdaptiveQuality({ enabled }: { enabled: boolean }) {
+export function AdaptiveQuality({ enabled, hints }: { enabled: boolean; hints: RenderQualityHints }) {
   const { gl, setDpr, size } = useThree();
   const state = useRef<RenderQualityState | null>(null);
   const reducedMotion = useRef(false);
@@ -21,10 +21,7 @@ export function AdaptiveQuality({ enabled }: { enabled: boolean }) {
   }, [gl, setDpr]);
 
   useEffect(() => {
-    const device = navigator as Navigator & { deviceMemory?: number };
-    state.current = createRenderQuality(performance.now(), {
-      hardwareConcurrency: device.hardwareConcurrency, deviceMemory: device.deviceMemory,
-    });
+    state.current = createRenderQuality(performance.now(), hints);
     applyBudget();
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const reset = () => { if (state.current) pauseRenderQuality(state.current, performance.now()); };
@@ -36,7 +33,7 @@ export function AdaptiveQuality({ enabled }: { enabled: boolean }) {
       document.removeEventListener("visibilitychange", reset);
       preference.removeEventListener("change", updatePreference);
     };
-  }, [applyBudget]);
+  }, [applyBudget, hints]);
 
   useEffect(() => {
     if (state.current) pauseRenderQuality(state.current, performance.now());

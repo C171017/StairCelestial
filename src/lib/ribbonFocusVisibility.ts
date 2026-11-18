@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { apertureContainsRectangle, type DoorAperture } from "./doorAperture";
-import type { DoorSupport } from "./doorSupport";
+import { doorLocalToRibbon, type DoorSupport } from "./doorSupport";
 import { advanceRibbonFocus, createRibbonFocus, type RibbonFocusOptions } from "./ribbonFocus";
 
 /** Compare both finished faces using sightlines through the actual opening.
@@ -13,7 +13,7 @@ export function chooseRibbonFocusSide(
   aperture: DoorAperture,
   options: RibbonFocusOptions & { cameraPosition: THREE.Vector3 },
 ) {
-  const anchor = support.position.clone().add(new THREE.Vector3(0, 1.45 * support.scale, 0));
+  const anchor = doorLocalToRibbon(support, new THREE.Vector3(0, 1.45, 0));
   const points: THREE.Vector3[] = [];
   for (let row = 0; row < 9; row++) {
     for (let column = 0; column < 7; column++) {
@@ -22,12 +22,12 @@ export function chooseRibbonFocusSide(
         THREE.MathUtils.lerp(aperture.bounds.min.y, aperture.bounds.max.y, (row + 0.5) / 9),
       );
       if (!apertureContainsRectangle(aperture, point, 0, 0)) continue;
-      points.push(new THREE.Vector3(point.x, point.y, 0)
-        .multiplyScalar(support.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), support.yaw).add(support.position));
+      points.push(doorLocalToRibbon(support, new THREE.Vector3(point.x, point.y, 0)));
     }
   }
   ribbon.updateMatrixWorld(true);
   const ray = new THREE.Raycaster();
+  ray.firstHitOnly = true;
   const scores = ([1, -1] as const).map(side => {
     const state = createRibbonFocus();
     advanceRibbonFocus(state, anchor, 1 / 60, {

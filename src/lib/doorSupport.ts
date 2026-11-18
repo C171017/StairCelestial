@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RIBBON_PHASE, RIBBON_PITCH, ribbonPoint } from "./ribbonGeometry";
+import { ORBIT_RADIUS } from "./ribbonOrbit";
 import type { doorPlacement } from "./doorPlacement";
 
 export type DoorBase = { minX: number; maxX: number; bottom: number };
@@ -7,6 +8,8 @@ export type DoorSupport = {
   position: THREE.Vector3;
   scale: number;
   yaw: number;
+  pitch: number;
+  roll: number;
   turn: number;
   base: DoorBase;
   perimeter: THREE.Vector2[];
@@ -54,24 +57,32 @@ export function ribbonSurfaceHeight(x: number, z: number, turn: number) {
   return (turn + delta / (Math.PI * 2)) * RIBBON_PITCH - 2.5 + 0.105;
 }
 
-export function doorBaseWorldPoint(support: DoorSupport, point: THREE.Vector2) {
-  const c = Math.cos(support.yaw), s = Math.sin(support.yaw);
-  return new THREE.Vector3(
-    support.position.x + (c * point.x + s * point.y) * support.scale,
-    0,
-    support.position.z + (-s * point.x + c * point.y) * support.scale,
-  );
+export function doorRotation(support: DoorSupport) {
+  return new THREE.Euler(support.pitch, support.yaw, support.roll, "YXZ");
 }
 
+export function doorLocalToRibbon(support: DoorSupport, point: THREE.Vector3) {
+  return point.multiplyScalar(support.scale).applyEuler(doorRotation(support)).add(support.position);
+}
+
+export function doorBaseWorldPoint(support: DoorSupport, point: THREE.Vector2) {
+  return doorLocalToRibbon(support, new THREE.Vector3(point.x, support.base.bottom, point.y));
+}
+
+export const DOOR_FLOAT_CLEARANCE = 0.3;
+
 /** Keep the base footprint inside the ribbon, preserving stable seeded variation. */
-export function fitDoorSupport(placement: ReturnType<typeof doorPlacement>, base: DoorBase, radius: number, width: number, compact: boolean): DoorSupport {
+export function fitDoorSupport(placement: ReturnType<typeof doorPlacement>, base: DoorBase, radius: number, width: number, compact: boolean, floating = false): DoorSupport {
   const angle = placement.turn * Math.PI * 2 + RIBBON_PHASE;
-  // Across the slope, with a little variation and either finished face forward.
   const jitter = Math.sin(placement.yaw) * 0.065;
-  const yaw = -angle + jitter + (placement.yaw < 0 ? Math.PI : 0);
+  const facing = placement.reverse ? Math.PI : 0;
+  // Fix each orientation in the world. At entry even the most oblique pane
+  // has a readable face; subsequent orbit travel naturally reveals its sides.
+  const entryBearing = Math.atan2(-radius * Math.cos(angle), ORBIT_RADIUS - radius * Math.sin(angle));
+  const yaw = facing + (floating ? entryBearing + placement.yaw : -angle + jitter);
   const projectedWidth = (base.maxX - base.minX) * Math.cos(jitter) + HALF_DEPTH * 2 * Math.abs(Math.sin(jitter));
   const scale = Math.min(placement.scale * (compact ? 0.78 : 1), (width - EDGE_CLEARANCE * 2 - 0.06) / projectedWidth);
-  const support: DoorSupport = { position: new THREE.Vector3(), scale, yaw, turn: placement.turn, base, perimeter: basePerimeter(base) };
+  const support: DoorSupport = { position: new THREE.Vector3(), scale, yaw, pitch: floating ? placement.pitch : 0, roll: floating ? placement.roll : 0, turn: placement.turn, base, perimeter: basePerimeter(base) };
   const inner = radius - width / 2 + EDGE_CLEARANCE;
   const outer = radius + width / 2 - EDGE_CLEARANCE;
   let minRadius = inner, maxRadius = outer;
@@ -87,6 +98,15 @@ export function fitDoorSupport(placement: ReturnType<typeof doorPlacement>, base
   }
   const centerRadius = THREE.MathUtils.clamp(radius + placement.lateral * width, minRadius, maxRadius);
   ribbonPoint(placement.turn, centerRadius, support.position);
+  if (floating) {
+    // Lift the lowest tilted edge clear of the uphill side of the actual footprint.
+    support.position.y = 0;
+    support.position.y = Math.max(...support.perimeter.map(point => {
+      const world = doorBaseWorldPoint(support, point);
+      return ribbonSurfaceHeight(world.x, world.z, support.turn) - world.y;
+    })) + DOOR_FLOAT_CLEARANCE * scale;
+    return support;
+  }
   const baseCenter = doorBaseWorldPoint(support, new THREE.Vector2((base.minX + base.maxX) / 2, 0));
   // Seat the frame directly on the ribbon now that there is no raised sill.
   support.position.y = ribbonSurfaceHeight(baseCenter.x, baseCenter.z, placement.turn) - base.bottom * scale;

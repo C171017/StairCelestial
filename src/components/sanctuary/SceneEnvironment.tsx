@@ -29,13 +29,14 @@ export function Sky() {
 }
 
 type LightProps = {
+  mobile?: boolean;
   atmosphere?: RefObject<SanctuaryAtmosphere>;
   reflectionScene?: RefObject<THREE.Scene | null>;
   onReady?: () => void;
 };
 
 /** One moving sun/moon governs form, cast shadows and reflection highlights. */
-export function StudioLight({ atmosphere, reflectionScene, onReady }: LightProps = {}) {
+export function StudioLight({ mobile = false, atmosphere, reflectionScene, onReady }: LightProps = {}) {
   const fallback = useRef(createSanctuaryAtmosphere());
   const clock = atmosphere ?? fallback;
   const { scene, gl } = useThree();
@@ -79,21 +80,21 @@ export function StudioLight({ atmosphere, reflectionScene, onReady }: LightProps
     }
   }, -0.65);
   return <>
-    <SoftShadows size={50} samples={20} />
+    <SoftShadows size={50} samples={mobile ? 12 : 20} />
     <hemisphereLight ref={hemisphere} args={["#d6e1f1", "#8b8179", 0.35]} />
     <directionalLight ref={key} position={[-18, 24, 22]} intensity={3.2} color="#fff0da"
-      castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00008}
+      castShadow shadow-mapSize={mobile ? [1536, 1536] : [2048, 2048]} shadow-bias={-0.00008}
       shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={25} shadow-camera-bottom={-25}
       shadow-camera-near={0.1} shadow-camera-far={95} />
     <rectAreaLight ref={softbox} width={9} height={14} intensity={4.5} color="#fff0da" />
     <directionalLight ref={fill} position={[10, 7, -12]} intensity={0.45} color="#b9d2f0" />
-    <Suspense fallback={null}><ReflectionEnvironment atmosphere={clock} reflectionScene={reflectionScene} onReady={onReady} /></Suspense>
+    <Suspense fallback={null}><ReflectionEnvironment mobile={mobile} atmosphere={clock} reflectionScene={reflectionScene} onReady={onReady} /></Suspense>
   </>;
 }
 
 /** Match the visible layered sky, with a few deliberate studio reflection
  * shapes. A changed solar phase refreshes the prefiltered map, never per door. */
-type ReflectionProps = Required<Pick<LightProps, "atmosphere">> & Pick<LightProps, "reflectionScene" | "onReady">;
+type ReflectionProps = Required<Pick<LightProps, "atmosphere">> & Pick<LightProps, "reflectionScene" | "onReady" | "mobile">;
 function ReflectionEnvironment(props: ReflectionProps) {
   // The production sky supplies its own complete fallback plate. Loading a
   // second panorama here would decode/upload a never-visible 4K texture.
@@ -109,7 +110,7 @@ function FallbackReflectionEnvironment(props: ReflectionProps) {
   return <LiveReflectionEnvironment {...props} fallbackTexture={fallbackTexture} />;
 }
 
-function LiveReflectionEnvironment({ atmosphere, reflectionScene, onReady, fallbackTexture }: ReflectionProps & { fallbackTexture?: THREE.Texture }) {
+function LiveReflectionEnvironment({ mobile, atmosphere, reflectionScene, onReady, fallbackTexture }: ReflectionProps & { fallbackTexture?: THREE.Texture }) {
   const { gl, scene } = useThree();
   const resources = useMemo(() => {
     const capture = new THREE.Scene();
@@ -137,11 +138,11 @@ function LiveReflectionEnvironment({ atmosphere, reflectionScene, onReady, fallb
     feather.minFilter = feather.magFilter = THREE.LinearFilter;
     feather.needsUpdate = true;
     panels[4].scale.set(24, 8, 1); panels[4].material.alphaMap = feather;
-    const target = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+    const target = new THREE.WebGLCubeRenderTarget(mobile ? 256 : 512, { type: THREE.HalfFloatType });
     const camera = new THREE.CubeCamera(0.1, 3000, target);
     const pmrem = new THREE.PMREMGenerator(gl);
     return { capture, sphere, sphereGeometry, sphereMaterial, geometry, panels, feather, target, camera, pmrem };
-  }, [gl, fallbackTexture]);
+  }, [gl, fallbackTexture, mobile]);
   const prefiltered = useRef<THREE.WebGLRenderTarget | null>(null);
   const clonedSky = useRef<ReflectionSkySnapshot | null>(null);
   const phase = useRef(Infinity);

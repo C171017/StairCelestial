@@ -2,6 +2,10 @@ import * as THREE from "three";
 
 export const RIBBON_PITCH = 10.6;
 export const RIBBON_PHASE = Math.PI / 2;
+export const RIBBON_RADIUS = 5.7;
+export const RIBBON_WIDTH = 2.25;
+// Tall viewports see further along the helix at the same foreground scale.
+export const RIBBON_TURNS = 9;
 
 export function ribbonPoint(turn: number, radius: number, target = new THREE.Vector3()) {
   const a = turn * Math.PI * 2 + RIBBON_PHASE;
@@ -54,12 +58,11 @@ export function createRibbonGeometry(radius: number, width: number, turns = 6) {
 }
 
 /** Local bounds let glass sort by the visible arc instead of the whole helix. */
-export function createRibbonSections(radius: number, width: number, turns = 6) {
+export function createRibbonSections(radius: number, width: number, turns = 6, ringsPerSection: 16 | 96 = 16) {
   const source = createRibbonGeometry(radius, width, turns);
-  const ringsPerSection = 16;
   const verticesPerRing = 20;
   const indicesPerSection = ringsPerSection * verticesPerRing * 6;
-  const sections = Array.from({ length: source.getIndex()!.count / indicesPerSection }, (_, index) => {
+  const sections = Array.from({ length: Math.ceil(source.getIndex()!.count / indicesPerSection) }, (_, index) => {
     const geometry = new THREE.BufferGeometry();
     const firstVertex = index * ringsPerSection * verticesPerRing;
     const endVertex = firstVertex + (ringsPerSection + 1) * verticesPerRing;
@@ -71,6 +74,7 @@ export function createRibbonSections(radius: number, width: number, turns = 6) {
     }
     const indices = source.getIndex()!.array.slice(index * indicesPerSection, (index + 1) * indicesPerSection);
     geometry.setIndex(new THREE.BufferAttribute(indices.map(vertex => vertex - firstVertex), 1));
+    geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return geometry;
   });

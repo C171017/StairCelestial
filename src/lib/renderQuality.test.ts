@@ -15,8 +15,9 @@ function advance(state: RenderQualityState, clock: { now: number }, seconds: num
   return changes;
 }
 
-test("unknown capability retains full quality; only combined modest hardware hints affect startup", () => {
+test("startup accounts for high-density touch displays and combined modest hardware hints", () => {
   assert.equal(initialRenderQualityTier(), 0);
+  assert.equal(initialRenderQualityTier({ denseTouchDisplay: true }), 1);
   assert.equal(initialRenderQualityTier({ hardwareConcurrency: 4 }), 0);
   assert.equal(initialRenderQualityTier({ deviceMemory: 4 }), 0);
   assert.equal(initialRenderQualityTier({ hardwareConcurrency: 12, deviceMemory: 4 }), 0);

@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 
-export function useCloudArtwork() {
+export function useCloudArtwork(mobile = false) {
   const {gl,size}=useThree();
   // Keep this visit's immutable artwork through orientation/layout changes;
   // resizing must not dispose textures that the visible scene still borrows.
-  const [compact]=useState(()=>size.width<700);
+  const [compact]=useState(()=>mobile || size.width<700);
   const [maps,setMaps]=useState<THREE.Texture[]|null>(null);
   useEffect(()=>{
     let disposed=false;

@@ -4,23 +4,21 @@ import { Mask, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { fitProjectToDoor, getDoorAperture } from "@/lib/doorAperture";
-import { doorModelUrl, type DoorStudy } from "@/lib/doorStudies";
+import { fitProjectToDoor, type DoorAperture } from "@/lib/doorAperture";
 import { setLocalMaterialOpacity } from "@/lib/materialReveal";
-import { sanctuaryProjects, type SanctuaryProject } from "@/lib/sanctuaryContent";
+import type { SanctuaryProject } from "@/lib/sanctuaryContent";
 import { advanceSculptureReveal, createSculptureReveal, sculptureRevealPose } from "@/lib/sculptureReveal";
 
 /** The preserved project model lives wholly behind the door's local Z=0 leaf. */
-export function ProjectSculpture({ study, project, selected, maskId, focusSide = 1 }: {
+export function ProjectSculpture({ doorScene, aperture, project, selected, maskId, focusSide = 1 }: {
   focusSide?: 1 | -1;
-  study: DoorStudy;
+  doorScene: THREE.Object3D;
+  aperture: DoorAperture;
   project: SanctuaryProject;
   selected: boolean;
   maskId: number;
 }) {
   const { scene } = useGLTF(`/models/sanctuary/${project.model}.glb`);
-  const { scene: doorScene } = useGLTF(doorModelUrl(study));
-  const aperture = useMemo(() => getDoorAperture(doorScene), [doorScene]);
   const maskGeometry = useMemo(() => {
     let geometry: THREE.BufferGeometry | undefined;
     doorScene.updateWorldMatrix(true, true);
@@ -84,6 +82,7 @@ export function ProjectSculpture({ study, project, selected, maskId, focusSide =
   useEffect(() => () => materials.forEach(({ material }) => material.dispose()), [materials]);
   useEffect(() => () => maskGeometry?.dispose(), [maskGeometry]);
   useFrame((_, dt) => {
+    if (!selected && reveal.current.value === 0 && reveal.current.velocity === 0) return;
     if (selected) facing.current = focusSide;
     advanceSculptureReveal(reveal.current, selected, dt, reduced.current);
     const opacityFactor = reveal.current.value;
@@ -110,5 +109,3 @@ export function ProjectSculpture({ study, project, selected, maskId, focusSide =
     </group>
   </group>;
 }
-
-sanctuaryProjects.forEach(project => useGLTF.preload(`/models/sanctuary/${project.model}.glb`));

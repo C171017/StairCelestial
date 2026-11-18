@@ -15,7 +15,7 @@ type Props = {
 };
 
 function Collection({ selected, amount, angle, onSelect, onReady }: Props) {
-  useGLTF(doorStudies.map(doorModelUrl));
+  const models = useGLTF(doorStudies.map(doorModelUrl));
   const { viewport, size } = useThree();
   const groups = useRef<(THREE.Group | null)[]>([]);
   const compact = size.width < 700;
@@ -51,7 +51,7 @@ function Collection({ selected, amount, angle, onSelect, onReady }: Props) {
     });
   });
   return <>{doorStudies.map((study, index) => <group key={study.id} ref={value => { groups.current[index] = value; }} scale={0}>
-    <GlassDoor study={study} amount={amount / 100} onSelect={() => onSelect(index)} enabled={selected === null || selected === index} />
+    <GlassDoor scene={models[index].scene} study={study} amount={amount / 100} onSelect={() => onSelect(index)} enabled={selected === null || selected === index} />
     {selected === null && <Html center position={[0, -.37, .1]} zIndexRange={[5, 0]}>
       <button className="study-object-label" onClick={() => onSelect(index)} aria-label={`Inspect ${study.name}`}><span>{study.number}</span>{study.name}</button>
     </Html>}

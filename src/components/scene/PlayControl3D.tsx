@@ -33,7 +33,7 @@ import {
 } from "@/lib/interactiveHoverZoom";
 import { CloudPlayShape } from "./CloudPlayShape";
 import type { SanctuaryAtmosphere } from "@/lib/sanctuaryAtmosphere";
-import { CONTROL_ENTRANCE_SECONDS, CONTROL_SHAPE_FORMED_SECONDS, sampleControlEntrance } from "@/lib/controlEntrance";
+import { advanceControlEntranceTime, CONTROL_ENTRANCE_SECONDS, CONTROL_SHAPE_FORMED_SECONDS, sampleControlEntrance } from "@/lib/controlEntrance";
 import { spiralControlAnchor } from "@/lib/spiralControlAnchor";
 import { getViewportAnchorPosition } from "@/lib/viewportAnchor";
 
@@ -121,6 +121,7 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
   const hoverTweenRef = useRef<gsap.core.Tween | null>(null);
   const hitRef = useRef<THREE.Mesh>(null);
   const chromeGroupRef = useRef<THREE.Group>(null);
+  const riseTime = useRef(0);
   const entranceRef = useRef(sampleControlEntrance(0));
   const playMeshRef = useRef<THREE.Mesh>(null);
   const playEdgeRef = useRef<THREE.LineSegments>(null);
@@ -283,15 +284,11 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
           shooting: usePortfolioStore.getState().introShootingStarIntensity,
           stars: usePortfolioStore.getState().introStarsOpacity,
         };
-        const elapsed = Math.max(0, (performance.now() - awaitStartMsRef.current) / 1000);
-        const delay = cloud && !reducedMotionRef.current
-          ? Math.max(0, CONTROL_SHAPE_FORMED_SECONDS - elapsed) : 0;
         gsap.to(revealState, {
           main: 1,
           shooting: 1,
           stars: 1,
-          delay,
-          duration: Math.max(0.2, duration - delay),
+          duration,
           ease: "sine.inOut",
           onUpdate: () => {
             usePortfolioStore.getState().setIntroReveal({
@@ -315,7 +312,7 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
       }
       run();
     },
-    [cloud],
+    [],
   );
 
   const syncScaleFromViewport = useCallback(() => {
@@ -403,10 +400,6 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
       const t = AUDIO_CONSENT_TIMING;
       const reduced = reducedMotionRef.current;
       const flyDur = reduced ? t.reducedFlyDuration : t.flyDuration;
-      const elapsed = Math.max(0, (performance.now() - awaitStartMsRef.current) / 1000);
-      const mainDur = reduced ? t.reducedMainReveal : cloud
-        ? Math.max(0.35, CONTROL_ENTRANCE_SECONDS - elapsed)
-        : t.mainRevealDuration;
       usePortfolioStore.getState().setIntroPlayPhase("entering", {
         enteredByClick: byClick,
       });
@@ -432,7 +425,8 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
         runFlyTween(flyDur);
       }
 
-      runMainReveal(mainDur, () => {
+      if (cloud) return; // The visible rise and ribbon reveal share the frame clock below.
+      runMainReveal(reduced ? t.reducedMainReveal : t.mainRevealDuration, () => {
         usePortfolioStore.getState().setIntroPlayPhase("active");
         fadeAmbientIn();
       });
@@ -453,7 +447,7 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
     const t = AUDIO_CONSENT_TIMING;
     const reduced = reducedMotionRef.current;
     const awaitDurationMs =
-      (reduced ? t.reducedClickAwait : t.clickAwaitDuration) * 1000;
+      (cloud ? (reduced ? 0 : 0.5) : reduced ? t.reducedClickAwait : t.clickAwaitDuration) * 1000;
 
     awaitStartMsRef.current = performance.now();
     enterStartedRef.current = false;
@@ -461,7 +455,7 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
     awaitTimeoutRef.current = setTimeout(() => {
       beginEnter(false);
     }, awaitDurationMs);
-  }, [beginEnter]);
+  }, [beginEnter, cloud]);
 
   useEffect(() => {
     if (introPlayPhase !== "awaitClick") return;
@@ -509,7 +503,7 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
     ],
   );
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const group = groupRef.current;
     if (!group) return;
 
@@ -526,10 +520,23 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
     }
     const pose = flyPoseRef.current;
     if (cloud) {
-      const elapsed = awaitStartMsRef.current > 0
-        ? Math.max(0, (performance.now() - awaitStartMsRef.current) / 1000) : 0;
-      const entrance = sampleControlEntrance(elapsed, reducedMotionRef.current);
-      entranceRef.current = entrance;
+      if (phase !== "active") {
+        const store = usePortfolioStore.getState();
+        const reduced = reducedMotionRef.current;
+        riseTime.current = advanceControlEntranceTime(riseTime.current, delta, store.ribbonReady);
+        entranceRef.current = sampleControlEntrance(riseTime.current, reduced);
+        if (phase === "entering" && store.ribbonReady) {
+          const opacity = reduced ? 1 : THREE.MathUtils.smoothstep(riseTime.current, CONTROL_SHAPE_FORMED_SECONDS, CONTROL_ENTRANCE_SECONDS);
+          if (opacity !== store.introMainOpacity) store.setIntroReveal({ introMainOpacity: opacity });
+          if (opacity === 1) {
+            store.setIntroPlayPhase("active");
+            fadeAmbientIn();
+          }
+        }
+      } else if (entranceRef.current.travel < 1) {
+        entranceRef.current = sampleControlEntrance(CONTROL_ENTRANCE_SECONDS, reducedMotionRef.current);
+      }
+      const entrance = entranceRef.current;
       // The intro matches the SVG after camera zoom. The settled control shares
       // the ribbon and portals' world scale and responsive projection.
       const introScale = introScaleRef.current / (camera as THREE.PerspectiveCamera).zoom;

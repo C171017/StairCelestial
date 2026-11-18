@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { doorPlacement, doorShapeIndex, MIN_DOOR_TURN_GAP } from "./doorPlacement";
+import { doorPlacement, doorShapeIndex, MIN_DOOR_TURN_GAP, MAX_DOOR_TURN_GAP, DOOR_ANGLES_DEG } from "./doorPlacement";
 import { doorStudies } from "./doorStudies";
 import { projectIndexForDoor, sanctuaryProjects } from "./sanctuaryContent";
 import { ribbonPoint, RIBBON_PITCH } from "./ribbonGeometry";
@@ -24,11 +24,11 @@ test("fixed shape order retains irregular gaps, including between repetitions of
   for (const seed of [0, 19, 81, 0xffffffff]) {
     const placements = Array.from({ length: 120 }, (_, i) => doorPlacement(i - 60, seed));
     const gaps = placements.slice(1).map((p, i) => p.turn - placements[i].turn);
-    assert.ok(Math.max(...gaps) - Math.min(...gaps) > 0.06);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) > 0.10);
     // Six shapes at three doors per turn keeps matching silhouettes nearly
     // two full turns apart, while the spatial arrangement does not loop.
     for (let i = doorStudies.length; i < placements.length; i++) {
-      assert.ok(placements[i].turn - placements[i - doorStudies.length].turn > 1.94);
+      assert.ok(placements[i].turn - placements[i - doorStudies.length].turn >= 2 + MIN_DOOR_TURN_GAP - 1/3 - 1e-10);
       assert.notEqual(placements[i].lateral, placements[i - doorStudies.length].lateral);
     }
   }
@@ -42,6 +42,10 @@ test("doors maintain minimum spacing on desktop and compact ribbons", () => {
         const points = placements.map(p => ribbonPoint(p.turn, radius + p.lateral * width));
         for (let i = 0; i < points.length; i++) {
           if (i > 0) assert.ok(placements[i].turn - placements[i - 1].turn >= MIN_DOOR_TURN_GAP - 1e-10);
+          if (i > 0) assert.ok(placements[i].turn - placements[i - 1].turn <= MAX_DOOR_TURN_GAP + 1e-10);
+          for (const axis of ["yaw", "roll", "pitch"] as const) {
+            assert.ok(Math.abs(placements[i][axis]) <= DOOR_ANGLES_DEG[axis] * Math.PI / 180);
+          }
           // Check every pair, including doors on neighboring turns.
           for (let j = 0; j < i; j++) assert.ok(points[i].distanceTo(points[j]) >= 4);
         }

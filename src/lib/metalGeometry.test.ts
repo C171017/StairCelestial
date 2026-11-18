@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { addMetalTangents } from "./metalGeometry";
+import { addMetalTangents, getDoorContourGeometry } from "./metalGeometry";
 import { createBeveledPlayShapeGeometry } from "./beveledPlayShape";
 import { createPlayShapeGeometry } from "./playShapeGeometry";
 
@@ -56,4 +56,18 @@ test("beveled control stays closed, finite and inside the original morph envelop
     assert.ok([...edges.values()].every(count => count === 2), `Every edge closes at morph ${amount}`);
   }
   original.geometry.dispose(); beveled.geometry.dispose();
+});
+
+test("door instances share contour buffers for exactly the source geometry's lifetime", () => {
+  const source = new THREE.BoxGeometry();
+  const first = getDoorContourGeometry(source);
+  assert.equal(first, getDoorContourGeometry(source));
+  assert.equal(source.getAttribute("tangent"), undefined);
+  checkTangents(first);
+  let disposed = false;
+  first.addEventListener("dispose", () => { disposed = true; });
+  source.dispose();
+  assert.equal(disposed, true);
+  assert.notEqual(getDoorContourGeometry(source), first);
+  source.dispose();
 });

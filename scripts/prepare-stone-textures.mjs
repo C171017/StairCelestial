@@ -23,6 +23,10 @@ for (const expected of maps) {
   try {
     const sourceFile = await readFile(source);
     if (hash(sourceFile) !== expected.sha256) throw new Error(`${kind}: original source hash changed.`);
+    const mobilePath = fileURLToPath(new URL(`${stem}-2k.webp`, directory));
+    if (!checkOnly) await sharp(source).resize(2048, 2048).webp({ quality: 94, effort: 6 }).toFile(mobilePath);
+    const mobile = await sharp(mobilePath).metadata();
+    if (mobile.width !== 2048 || mobile.height !== 2048) throw new Error(`${kind}: unexpected mobile texture dimensions.`);
     if (!checkOnly) await sharp(source).webp({ quality: 98, effort: 6 }).toFile(candidate);
     const encodedPath = checkOnly ? destination : candidate;
     const original = await sharp(source).raw().toBuffer({ resolveWithObject: true });

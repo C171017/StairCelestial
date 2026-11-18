@@ -56,7 +56,7 @@ Reproduce with `node scripts/prepare-stone-textures.mjs`; verify existing assets
 with `node scripts/prepare-stone-textures.mjs --check`. The script checks original
 source hashes, unchanged dimensions/channels, byte savings, and bounds on decoded
 MAE, maximum error, and the 99th percentile before publishing each derivative.
-4K remains the selected source resolution.
+The compact touch variants use the same sources resized to 2048 × 2048 and encoded at WebP quality 94. The three `-2k.webp` files total 1,984,688 bytes. The preparation script also generates these variants and checks their dimensions.
 
 Marble 012 was also previewed and rejected because its dense gray mottling was
 less suited to the requested quiet finish. Its files are not included.

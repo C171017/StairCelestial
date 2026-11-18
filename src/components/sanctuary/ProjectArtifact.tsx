@@ -2,15 +2,18 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import type { SanctuaryProject } from "@/lib/sanctuaryContent";
+import type { DoorAperture } from "@/lib/doorAperture";
 import type { DoorStudy } from "@/lib/doorStudies";
 import { createPortalOcclusionProbe, portalOcclusionVisibility, portalViewportVisibility, type PhonePortalFraming } from "@/lib/portalPresentation";
 import { GlassDoor } from "./GlassDoor";
 import { ProjectSculpture } from "./ProjectSculpture";
 
-export function ProjectArtifact({ study, project, selected, enabled, onSelect, compact, dimmed, maskId, focusSide = 1, presentation }: {
+export function ProjectArtifact({ doorScene, aperture, study, project, selected, enabled, onSelect, compact, dimmed, maskId, focusSide = 1, presentation }: {
+  doorScene: THREE.Object3D;
+  aperture: DoorAperture;
   focusSide?: 1 | -1;
   study: DoorStudy; project: SanctuaryProject; selected: boolean; enabled: boolean; compact: boolean; dimmed: boolean; onSelect: () => void; maskId: number;
   presentation?: {
@@ -20,6 +23,10 @@ export function ProjectArtifact({ study, project, selected, enabled, onSelect, c
     phoneFraming: RefObject<PhonePortalFraming>;
   };
 }) {
+  // Keep a visited interior mounted for its closing animation. The other
+  // occurrences need neither a model hierarchy nor a per-frame animation.
+  const [visited, setVisited] = useState(false);
+  useEffect(() => { if (selected) setVisited(true); }, [selected]);
   const sculpture = useRef<THREE.Group>(null);
   const pointerStart = useRef<[number, number] | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -57,8 +64,9 @@ export function ProjectArtifact({ study, project, selected, enabled, onSelect, c
     // when another door is selected would cut off the interior's longer exit.
     if (button.current) {
       sculpture.current.getWorldPosition(projected).project(camera);
-      button.current.disabled = !canInteract.current;
-      button.current.hidden = !canInteract.current || dimmed || projected.y > (compact && !selected ? 0.55 : 0.9) || projected.y < -0.84 || Math.abs(projected.x) > 0.88 || projected.z > 1;
+      if (button.current.disabled === canInteract.current) button.current.disabled = !canInteract.current;
+      const hidden = !canInteract.current || dimmed || projected.y > (compact && !selected ? 0.55 : 0.9) || projected.y < -0.84 || Math.abs(projected.x) > 0.88 || projected.z > 1;
+      if (button.current.hidden !== hidden) button.current.hidden = hidden;
     }
   }, -0.4);
   function activate(e: ThreeEvent<MouseEvent>) {
@@ -71,13 +79,13 @@ export function ProjectArtifact({ study, project, selected, enabled, onSelect, c
   return (
     <group>
       <group ref={sculpture}>
-        <GlassDoor study={study} amount={selected ? 1 : 0} dimmed={dimmed}
+        <GlassDoor scene={doorScene} study={study} amount={selected ? 1 : 0} dimmed={dimmed}
           presentationVisibility={presentationVisibility} visibilityProgress={visibilityProgress} />
-        <Suspense fallback={null}>
-          <ProjectSculpture focusSide={focusSide} study={study} project={project} selected={selected} maskId={maskId} />
-        </Suspense>
+        {(selected || visited) && <Suspense fallback={null}>
+          <ProjectSculpture focusSide={focusSide} doorScene={doorScene} aperture={aperture} project={project} selected={selected} maskId={maskId} />
+        </Suspense>}
       </group>
-      <mesh position={[0, 1.7, 0]}
+      <mesh visible={false} position={[0, 1.7, 0]}
         raycast={presentationRaycast}
         onPointerDown={(e) => { if (canInteract.current) { e.stopPropagation(); pointerStart.current = [e.clientX, e.clientY]; } }}
         onClick={activate}

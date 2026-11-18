@@ -1,31 +1,29 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
-import { doorModelUrl, type DoorStudy } from "@/lib/doorStudies";
+import type { DoorStudy } from "@/lib/doorStudies";
 import { setLocalMaterialOpacity } from "@/lib/materialReveal";
 import { createDoorShadowMaterial } from "@/lib/doorShadowMaterial";
 import { createDoorMaterials } from "./doorMaterials";
-import { addMetalTangents } from "@/lib/metalGeometry";
+import { getDoorContourGeometry } from "@/lib/metalGeometry";
 
 /** A stationary colored glass slab that dissolves inside its black-metal surround. */
-export function GlassDoor({ study, amount = 0, dimmed = false, onSelect, enabled = true, openingProgress, presentationVisibility, visibilityProgress }: {
+export function GlassDoor({ scene, study, amount = 0, dimmed = false, onSelect, enabled = true, openingProgress, presentationVisibility, visibilityProgress }: {
+  scene: THREE.Object3D;
   study: DoorStudy; amount?: number; dimmed?: boolean;
   onSelect?: () => void; enabled?: boolean;
   openingProgress?: RefObject<number>;
   presentationVisibility?: RefObject<number>;
   visibilityProgress?: RefObject<number>;
 }) {
-  const { scene } = useGLTF(doorModelUrl(study));
-  const { model, slab, materials, shadowMaterials, metalGeometries } = useMemo(() => {
+  const { model, slab, materials, shadowMaterials } = useMemo(() => {
     const model = scene.clone(true);
     let slab: THREE.Object3D | undefined;
     const materials: { material: THREE.Material; dissolves: boolean; opacity: number }[] = [];
     const finishes = createDoorMaterials(study);
     const shadowMaterials: THREE.MeshDepthMaterial[] = [];
-    const metalGeometries: THREE.BufferGeometry[] = [];
     materials.push(...Object.values(finishes).map(material => ({
       material, dissolves: material === finishes.glass || material === finishes.glassEdge, opacity: material.opacity,
     })));
@@ -40,8 +38,7 @@ export function GlassDoor({ study, amount = 0, dimmed = false, onSelect, enabled
       else mesh.material = finishes.gold;
       const surface = mesh.material as THREE.Material;
       if (surface === finishes.frame || surface === finishes.gold) {
-        mesh.geometry = addMetalTangents(mesh.geometry.clone(), true);
-        metalGeometries.push(mesh.geometry);
+        mesh.geometry = getDoorContourGeometry(mesh.geometry);
       }
       mesh.receiveShadow = surface === finishes.frame || surface === finishes.gold;
       mesh.castShadow = surface === finishes.frame || surface === finishes.gold || surface === finishes.glass;
@@ -54,9 +51,10 @@ export function GlassDoor({ study, amount = 0, dimmed = false, onSelect, enabled
         shadowMaterials.push(shadow.material);
       }
     });
-    return { model, slab, materials, shadowMaterials, metalGeometries };
+    return { model, slab, materials, shadowMaterials };
   }, [scene, study]);
   const visibility = useRef(presentationVisibility?.current ?? 1);
+  const applied = useRef({ travel: -1, visibility: -1 });
   const travel = useRef(0);
   const reduced = useRef(false);
   const start = useRef<[number, number] | null>(null);
@@ -69,8 +67,7 @@ export function GlassDoor({ study, amount = 0, dimmed = false, onSelect, enabled
   useEffect(() => () => {
     materials.forEach(({ material }) => material.dispose());
     shadowMaterials.forEach(material => material.dispose());
-    metalGeometries.forEach(geometry => geometry.dispose());
-  }, [materials, shadowMaterials, metalGeometries]);
+  }, [materials, shadowMaterials]);
   useFrame((_, dt) => {
     const delta = Math.min(dt, 0.05);
     travel.current = reduced.current ? amount : THREE.MathUtils.damp(travel.current, amount, 7, delta);
@@ -83,6 +80,9 @@ export function GlassDoor({ study, amount = 0, dimmed = false, onSelect, enabled
     if (visibilityProgress) visibilityProgress.current = visibility.current;
     model.visible = visibility.current > 0.015;
     if (slab) slab.visible = travel.current < 1;
+    if (applied.current.travel === travel.current && applied.current.visibility === visibility.current) return;
+    applied.current.travel = travel.current;
+    applied.current.visibility = visibility.current;
     for (const { material, dissolves, opacity } of materials) {
       const dissolve = dissolves ? 1 - THREE.MathUtils.smoothstep(travel.current, 0, 0.95) : 1;
       setLocalMaterialOpacity(material, opacity * visibility.current * dissolve);

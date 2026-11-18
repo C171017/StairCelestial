@@ -116,7 +116,7 @@ export function AudioConsentGate({ theme = "original", loadingFailed = false }: 
     const revealBackground = () => {
       gsap.to(revealState, {
         stars: 1, shooting: 1,
-        duration: reducedMotion ? 0 : t.starCrossfade,
+        duration: reducedMotion ? 0 : theme === "cloud" ? 0.55 : t.starCrossfade,
         ease: "sine.inOut",
         onUpdate: () => usePortfolioStore.getState().setIntroReveal({
           introShootingStarIntensity: revealState.shooting,
@@ -125,7 +125,7 @@ export function AudioConsentGate({ theme = "original", loadingFailed = false }: 
       });
       gsap.to(overlay, {
         backgroundColor: clearBackdrop,
-        duration: reducedMotion ? 0 : t.starCrossfade,
+        duration: reducedMotion ? 0 : theme === "cloud" ? 0.55 : t.starCrossfade,
         ease: "sine.inOut",
       });
     };
@@ -147,10 +147,10 @@ export function AudioConsentGate({ theme = "original", loadingFailed = false }: 
         return;
       }
       openingTimeline = gsap.timeline();
-      const openingDuration = eyeIsOpen ? 0 : t.lidOpen;
+      const openingDuration = eyeIsOpen ? 0 : theme === "cloud" ? 0.30 : t.lidOpen;
       if (!eyeIsOpen) tweenLids(openingTimeline, 1, openingDuration, "power2.inOut", 0);
       openingTimeline.call(revealBackground, [], openingDuration);
-      const vanishStart = openingDuration + t.openEyeHold;
+      const vanishStart = openingDuration + (theme === "cloud" ? 0.06 : t.openEyeHold);
       const dissolveDuration = theme === "cloud" ? CONTROL_EYE_DISSOLVE_SECONDS : t.eyeVanishAfterOpen;
       openingTimeline.to(eyeArtwork, {
         opacity: 0, duration: dissolveDuration, ease: "sine.inOut",

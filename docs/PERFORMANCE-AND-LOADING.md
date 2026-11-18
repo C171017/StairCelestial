@@ -2,6 +2,18 @@
 
 Status: implemented and locally validated, October 6, 2026. The owner selected **Keep the current balance of detail and smoothness** after opening the preview. Physical low-end-device coverage remains unverified. See [implementation evidence](validation/performance-2026-10-06/README.md).
 
+## November 18 mobile tuning
+
+The eye hands off when the core sky, its reflection, and the control shaders are ready. The ribbon and the six door models prepare in parallel. A ready scene takes 2.4 seconds to complete the rise, including the 0.42-second eye dissolve. If the ribbon is late, the control eases toward its formed pose and completes its rise and the world reveal after compilation. Reduced motion goes directly to the settled pose.
+
+High-density touch screens start at a foreground pixel ratio of up to 1.25 and can recover to 1.5 with sustained headroom. Touch mode uses 2K marble maps, a sky composite capped at one pixel per CSS pixel, 256-pixel cube reflection faces, and 12 soft-shadow samples. Desktop keeps the 4K maps. Both paths draw the opaque marble in 18 half-turn sections and use a bounds tree for sightlines against the original triangles.
+
+Each refresh picks a new arrangement. Neighboring door centers are separated by **0.25–0.417 turns** along the helix. Yaw varies by **±58°** from the starting camera sightline, with either finished face forward. Side tilt is **±8°** and forward/backward tilt is **±4°**. These poses stay fixed in the world as the camera orbits. The lowest point of the tilted base retains the scaled 0.3-unit hover clearance. The ranges are set in `src/lib/doorPlacement.ts`.
+
+In a local production export, Chrome at 390 × 844 with touch and DPR 3 reached interaction in 3.34 seconds on the first visit and 3.34 seconds on a repeat. The same seed and swipe sequence before these changes took 11.16 and 11.00 seconds. Chrome averaged 16.67 ms per frame during the revised swipe sequence. Delaying all six door files by 6.5 seconds moved the eye handoff to 0.78 seconds and full interaction to 8.48 seconds. The visible frame, hit testing, and project opening shared one parsed model per shape.
+
+On iOS 27.0 Safari in the iPhone 18 Pro simulator, the revised scene reached interaction in 4.38 seconds. During 12 seconds of idle orbit it averaged 16.76 ms per frame, with a 17 ms 95th percentile. These are local Mac-hosted measurements. Physical-device frame rates and sustained thermal performance remain unmeasured.
+
 ## Objective
 
 Deliver the best visual experience each visitor's browser can sustain. Judge success by the combined experience of smooth motion, responsive interaction, coherent loading, and visual quality. Optimize from evidence rather than pursuing scores or reducing effects indiscriminately.

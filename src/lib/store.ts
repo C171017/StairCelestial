@@ -39,6 +39,7 @@ type PortfolioState = {
   /** Camera scroll index when focus started — scroll delta clears focus */
   focusScrollAnchor: number | null;
   sceneBootstrapped: boolean;
+  ribbonReady: boolean;
   /** Wall-clock ms when the consent intro started (scroll + stars stay in sync). */
   introEpochMs: number | null;
   /** Seconds since introEpochMs; updated while the scene runs. */
@@ -89,6 +90,7 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   focusVirtualIndex: null,
   focusScrollAnchor: null,
   sceneBootstrapped: false,
+  ribbonReady: false,
   introEpochMs: null,
   introAtmosphereElapsed: 0,
   introPlayPhase: "hidden",

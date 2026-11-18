@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { apertureContainsRectangle, getDoorAperture } from "./doorAperture";
-import { getDoorBase, fitDoorSupport } from "./doorSupport";
+import { doorRotation, getDoorBase, fitDoorSupport } from "./doorSupport";
 import { doorPlacement } from "./doorPlacement";
 import { doorStudies } from "./doorStudies";
 import { createPortalOcclusionProbe, doorPresentationSamples, portalOcclusionVisibility, portalViewportVisibility } from "./portalPresentation";
@@ -70,9 +70,9 @@ test("all nine presentation samples stay inside each real exported opening", asy
     const bytes = await readFile(new URL(`../../public/models/doors/${study.id}.glb`, import.meta.url));
     const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
     const aperture = getDoorAperture(scene);
-    const support = fitDoorSupport(doorPlacement(3, 731), getDoorBase(scene), 5.7, 2.25, false);
+    const support = fitDoorSupport(doorPlacement(3, 731), getDoorBase(scene), 5.7, 2.25, false, true);
     const inverse = new THREE.Matrix4().compose(support.position,
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), support.yaw),
+      new THREE.Quaternion().setFromEuler(doorRotation(support)),
       new THREE.Vector3().setScalar(support.scale)).invert();
     const samples = doorPresentationSamples(support, aperture);
     assert.equal(samples.length, 9);

@@ -9,7 +9,6 @@ import { doorStudies } from "./doorStudies";
 import { doorPlacement } from "./doorPlacement";
 import { getDoorBase, fitDoorSupport } from "./doorSupport";
 import { createRibbonSections } from "./ribbonGeometry";
-import { floatDoorSupport } from "./floatingDoor";
 import { ORBIT_HEIGHT, ORBIT_RADIUS } from "./ribbonOrbit";
 
 const options = {
@@ -66,7 +65,7 @@ test("all six floating door openings find clear views on desktop and compact por
     for (const study of doorStudies) {
       const model = await loadDoor(study.id);
       for (const occurrence of [-3, 0, 3]) {
-        const support = floatDoorSupport(fitDoorSupport(doorPlacement(occurrence, 731), getDoorBase(model), radius, width, compact));
+        const support = fitDoorSupport(doorPlacement(occurrence, 731), getDoorBase(model), radius, width, compact, true);
         const result = chooseRibbonFocusSide(ribbon, support, getDoorAperture(model), { ...options, focusScale: compact ? 1.55 : 1.7 });
         assert.equal(result.blocked, 0, `${study.id}, compact=${compact}, occurrence=${occurrence}`);
       }

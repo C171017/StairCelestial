@@ -4,35 +4,35 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
+import { acceleratedRaycast, MeshBVH } from "three-mesh-bvh";
 import { useRibbonMotion } from "@/hooks/useRibbonMotion";
+import { initialRenderQualityTier, renderQualityBudget, type RenderQualityHints } from "@/lib/renderQuality";
 import { MOBILE_SCROLL_QUERY } from "@/lib/nativeRibbonScroll";
 import { type RibbonMotionSnapshot } from "@/lib/ribbonMotion";
 import { advanceRibbonFocus, createRibbonFocus } from "@/lib/ribbonFocus";
 import { getDoorAperture } from "@/lib/doorAperture";
 import { chooseRibbonFocusSide } from "@/lib/ribbonFocusVisibility";
-import { createRibbonSections, RIBBON_PITCH } from "@/lib/ribbonGeometry";
+import { createRibbonSections, RIBBON_PITCH, RIBBON_RADIUS, RIBBON_TURNS, RIBBON_WIDTH } from "@/lib/ribbonGeometry";
 import { sanctuaryProjects, projectIndexForDoor } from "@/lib/sanctuaryContent";
 import { doorStudies, doorModelUrl } from "@/lib/doorStudies";
 import { doorPlacement, doorShapeIndex } from "@/lib/doorPlacement";
-import { ORBIT_HEIGHT, ORBIT_RADIUS, ribbonOrbitAngle } from "@/lib/ribbonOrbit";
+import { ORBIT_FOV, ORBIT_HEIGHT, ORBIT_RADIUS, ribbonOrbitAngle } from "@/lib/ribbonOrbit";
 import { IntroSceneReveal } from "@/components/scene/IntroSceneReveal";
 import { PlayControl3D } from "@/components/scene/PlayControl3D";
+import { usePortfolioStore } from "@/lib/store";
+import { preloadStoneTextures } from "./useStoneTextures";
 import { PorcelainRibbon } from "./PorcelainRibbon";
 import { ProjectArtifact } from "./ProjectArtifact";
 import { StudioLight } from "./SceneEnvironment";
 import { OrbitSky } from "./OrbitSky";
 import { OrbitCamera } from "./OrbitCamera";
-import { floatDoorSupport, FLOATING_DOOR_COUNT, readReviewSeed } from "@/lib/floatingDoor";
-import { fitDoorSupport, getDoorBase } from "@/lib/doorSupport";
+import { FLOATING_DOOR_COUNT, readReviewSeed } from "@/lib/floatingDoor";
+import { doorLocalToRibbon, doorRotation, fitDoorSupport, getDoorBase } from "@/lib/doorSupport";
 import { doorPresentationSamples, type PhonePortalFraming } from "@/lib/portalPresentation";
 import { AdaptiveQuality } from "./AdaptiveQuality";
 
 const FOCUS_POSITION = { x: 0, y: 2.3, z: 4.2 };
 const FOCUS_CAMERA = new THREE.Vector3(0, ORBIT_HEIGHT, ORBIT_RADIUS);
-const RIBBON_RADIUS = 5.7;
-const RIBBON_WIDTH = 2.25;
-// Tall viewports see further along the helix at the same foreground scale.
-const RIBBON_TURNS = 9;
 const FOCUS_SCALE = 1.7;
 
 const doorModelUrls = doorStudies.map(doorModelUrl);
@@ -44,36 +44,35 @@ type Props = {
   onReady: () => void; onPlaceholder: (name: string) => void;
 };
 
-function Ready({ ready, onReady }: { ready: boolean; onReady: () => void }) {
+function Ready({ ready, target, onReady }: { ready: boolean; target: RefObject<THREE.Group | null>; onReady: () => void }) {
   const { gl, scene, camera } = useThree();
   const compiled = useRef(false);
-  const frames = useRef(0);
   const sent = useRef(false);
   const [failure, setFailure] = useState<Error | null>(null);
   useEffect(() => {
-    if (!ready) return;
+    const group = target.current;
+    if (!ready || !group || sent.current) return;
     let cancelled = false;
     compiled.current = false;
-    frames.current = 0;
-    // Compile after the sky-derived environment exists so the visible material
-    // variant is prepared before the eye hands off to the scene.
-    Promise.resolve().then(() => gl.compileAsync(scene, camera)).then(() => {
+    gl.compileAsync(group, camera, scene).then(() => {
       if (!cancelled) compiled.current = true;
     }).catch((error: unknown) => {
       if (!cancelled) setFailure(error instanceof Error ? error : new Error("Scene preparation failed"));
     });
     return () => { cancelled = true; };
-  }, [ready, gl, scene, camera]);
+  }, [ready, gl, scene, camera, target]);
   useFrame(() => {
-    if (ready && compiled.current && !sent.current && ++frames.current > 3) {
-      sent.current = true; onReady();
+    if (compiled.current && !sent.current) {
+      sent.current = true;
+      onReady();
     }
   });
   if (failure) throw failure;
   return null;
 }
 
-function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, phoneFraming }: Pick<Props, "active" | "selection" | "onSelect"> & {
+function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, phoneFraming, mobileArtwork }: Pick<Props, "active" | "selection" | "onSelect"> & {
+  mobileArtwork: boolean;
   motion: RefObject<RibbonMotionSnapshot>;
   orbit: RefObject<RibbonMotionSnapshot>;
   ribbonFrame: RefObject<THREE.Group | null>;
@@ -87,10 +86,15 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
   const { size } = useThree();
   const compact = size.width < 650;
   const focusObstacle = useMemo(() => {
-    const sections = createRibbonSections(RIBBON_RADIUS, RIBBON_WIDTH, RIBBON_TURNS);
+    // Opaque marble can batch half-turns while retaining every bevel and normal.
+    const sections = createRibbonSections(RIBBON_RADIUS, RIBBON_WIDTH, RIBBON_TURNS, 96);
     const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    // Section bounds prune sightline tests without scanning the whole helix.
-    const group = new THREE.Group().add(...sections.map(section => new THREE.Mesh(section, material)));
+    const group = new THREE.Group().add(...sections.map(section => {
+      section.boundsTree = new MeshBVH(section);
+      const mesh = new THREE.Mesh(section, material);
+      mesh.raycast = acceleratedRaycast;
+      return mesh;
+    }));
     return { group, sections, material };
   }, []);
   useEffect(() => () => {
@@ -119,9 +123,9 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
     const occurrence = slot + cycle * 3;
     const placement = doorPlacement(occurrence, arrangementSeed);
     const studyIndex = doorShapeIndex(occurrence, doorStudies.length, arrangementSeed);
-    const support = floatDoorSupport(fitDoorSupport({ ...placement, turn: placement.turn - cycle }, bases[studyIndex], RIBBON_RADIUS, RIBBON_WIDTH, false));
+    const support = fitDoorSupport({ ...placement, turn: placement.turn - cycle }, bases[studyIndex], RIBBON_RADIUS, RIBBON_WIDTH, false, true);
     const presentationSamples = doorPresentationSamples(support, apertures[studyIndex]);
-    return { slot, occurrence, placement, studyIndex, support, presentationSamples };
+    return { slot, occurrence, placement, studyIndex, support, presentationSamples, anchor: doorLocalToRibbon(support, new THREE.Vector3(0, 1.45, 0)) };
   }), [slots, cycle, arrangementSeed, bases, apertures]);
   const selectedOccurrence = selection?.occurrence;
   const selectedDoor = doors.find(door => door.occurrence === selectedOccurrence);
@@ -136,9 +140,8 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
     if (cycleRef.current !== nextCycle) { cycleRef.current = nextCycle; setCycle(nextCycle); }
     scrollGroup.current.position.y = -(position - cycle) * RIBBON_PITCH;
     if (selectedDoor) {
-      anchor.copy(selectedDoor.support.position);
+      anchor.copy(selectedDoor.anchor);
       anchor.y -= (position - cycle) * RIBBON_PITCH;
-      anchor.y += 1.45 * selectedDoor.support.scale;
     }
     advanceRibbonFocus(focus.current, selectedDoor ? anchor : null, delta, {
       focusScale: FOCUS_SCALE, reducedMotion: reduced.current,
@@ -154,15 +157,15 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
     transform.current.quaternion.premultiply(viewRotation.setFromAxisAngle(up, focus.current.viewYaw));
   }, -0.5);
   return <group ref={transform}><group ref={scrollGroup} position={[0, -(motion.current.position - cycle) * RIBBON_PITCH, 0]}>
-    <PorcelainRibbon sections={focusObstacle.sections} cycle={cycle} />
+    <PorcelainRibbon mobileArtwork={mobileArtwork} sections={focusObstacle.sections} cycle={cycle} />
     {doors.map(({ occurrence, placement, studyIndex, support, presentationSamples }) => {
       const index = projectIndexForDoor(doorStudies[studyIndex].id);
       const selected = selection?.occurrence === occurrence;
       // Preserve animation and material state when an occurrence moves to a
       // new pool slot. Modulo IDs stay unique across the contiguous pool.
       const maskId = ((occurrence % slots.length) + slots.length) % slots.length + 1;
-      return <group key={occurrence} position={support.position} rotation={[0, support.yaw, 0]} scale={support.scale}>
-        <ProjectArtifact focusSide={focusSide} maskId={maskId} study={doorStudies[studyIndex]} project={sanctuaryProjects[index]} selected={selected} enabled={active && (!selection || selected)} dimmed={!!selection && !selected}
+      return <group key={occurrence} position={support.position} rotation={doorRotation(support)} scale={support.scale}>
+        <ProjectArtifact doorScene={doorModels[studyIndex].scene} aperture={apertures[studyIndex]} focusSide={focusSide} maskId={maskId} study={doorStudies[studyIndex]} project={sanctuaryProjects[index]} selected={selected} enabled={active && (!selection || selected)} dimmed={!!selection && !selected}
           presentation={{ obstacle: focusObstacle.group, root: scrollGroup, samples: presentationSamples, phoneFraming }}
           compact={compact} onSelect={() => {
             if (selected) window.open(sanctuaryProjects[index].url, "_blank", "noopener,noreferrer");
@@ -173,35 +176,53 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
   </group></group>;
 }
 
-function Content(props: Props & { touchViewport: boolean }) {
+function Content(props: Props & { touchViewport: boolean; hints: RenderQualityHints }) {
   const [skyReady, setSkyReady] = useState(false);
   const handleSkyReady = useCallback(() => setSkyReady(true), []);
   const [environmentReady, setEnvironmentReady] = useState(false);
   const handleEnvironmentReady = useCallback(() => setEnvironmentReady(true), []);
   const ribbonFrame = useRef<THREE.Group>(null);
   const phoneFraming = useRef<PhonePortalFraming>({ amount: 0, canvasToViewportY: 1 });
+  const controlGroup = useRef<THREE.Group>(null);
+  const worldGroup = useRef<THREE.Group>(null);
+  const handleControlReady = useCallback(() => usePortfolioStore.getState().setSceneBootstrapped(true), []);
+  const preparingInteriors = usePortfolioStore(state => state.introPlayPhase !== "hidden");
+  const [mobileArtwork] = useState(() => props.touchViewport);
+  useEffect(() => { preloadStoneTextures(mobileArtwork); }, [mobileArtwork]);
+  useEffect(() => {
+    if (preparingInteriors) sanctuaryProjects.forEach(project => useGLTF.preload(`/models/sanctuary/${project.model}.glb`));
+  }, [preparingInteriors]);
   const reflectionScene = useRef<THREE.Scene | null>(null);
   const { active, selection, onSelect } = props;
   const onNavigate = useCallback(() => onSelect(null), [onSelect]);
   const { motion, orbit, atmosphere } = useRibbonMotion({ enabled: active, paused: selection !== null, onUserNavigate: onNavigate });
   return <>
-    <AdaptiveQuality enabled={active} />
+    <AdaptiveQuality enabled={active} hints={props.hints} />
     <OrbitCamera orbit={orbit} touchViewport={props.touchViewport} phoneFraming={phoneFraming} />
-    <StudioLight atmosphere={atmosphere} reflectionScene={reflectionScene} onReady={handleEnvironmentReady} />
-    <PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} />
+    <StudioLight mobile={mobileArtwork} atmosphere={atmosphere} reflectionScene={reflectionScene} onReady={handleEnvironmentReady} />
+    <group ref={controlGroup}><PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} /></group>
     <Suspense fallback={null}>
       {/* Finish the immutable sky before allowing the entrance to reveal it. */}
-      <OrbitSky onReady={handleSkyReady} atmosphere={atmosphere} reflectionScene={reflectionScene} />
-      <IntroSceneReveal>
-        <RibbonWorld {...props} motion={motion} orbit={orbit} ribbonFrame={ribbonFrame} phoneFraming={phoneFraming} />
-      </IntroSceneReveal>
-      <Ready ready={skyReady && environmentReady} onReady={props.onReady} />
+      <OrbitSky mobile={mobileArtwork} onReady={handleSkyReady} atmosphere={atmosphere} reflectionScene={reflectionScene} />
+      <Ready target={controlGroup} ready={skyReady && environmentReady} onReady={handleControlReady} />
+    </Suspense>
+    <Suspense fallback={null}>
+      <group ref={worldGroup}><IntroSceneReveal>
+        <RibbonWorld {...props} motion={motion} orbit={orbit} ribbonFrame={ribbonFrame} phoneFraming={phoneFraming} mobileArtwork={mobileArtwork} />
+      </IntroSceneReveal></group>
+      <Ready target={worldGroup} ready={environmentReady} onReady={props.onReady} />
     </Suspense>
   </>;
 }
 
 export function SanctuaryScene(props: Props) {
-  const [nativeViewport, setNativeViewport] = useState(false);
+  const [nativeViewport, setNativeViewport] = useState(() => window.matchMedia(MOBILE_SCROLL_QUERY).matches);
+  const [hints] = useState<RenderQualityHints>(() => ({
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+    denseTouchDisplay: nativeViewport && window.devicePixelRatio >= 2,
+  }));
+  const initialBudget = renderQualityBudget(initialRenderQualityTier(hints), window.devicePixelRatio);
   useEffect(() => {
     const query = window.matchMedia(MOBILE_SCROLL_QUERY);
     const update = () => setNativeViewport(query.matches);
@@ -211,15 +232,14 @@ export function SanctuaryScene(props: Props) {
   }, []);
   // Mobile's canvas is pinned; scroll cannot change its dimensions.
   // ResizeObserver still handles orientation and actual size changes.
-  return <Canvas camera={{ position: [0, ORBIT_HEIGHT, ORBIT_RADIUS], fov: 42, near: 0.1, far: 2400 }} dpr={[1, 1.5]} shadows
+  return <Canvas camera={{ position: [0, ORBIT_HEIGHT, ORBIT_RADIUS], fov: ORBIT_FOV, near: 0.1, far: 2400 }} dpr={initialBudget.dpr} shadows
     resize={{ scroll: !nativeViewport }}
     gl={{ antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" }}
     onCreated={({ camera, gl }) => {
       camera.lookAt(0, 0, 0);
       gl.toneMapping = THREE.ACESFilmicToneMapping;
       gl.toneMappingExposure = 1.0;
-      // Preserve the full sky detail in the tinted cast-glass portals.
-      gl.transmissionResolutionScale = 0.85;
+      gl.transmissionResolutionScale = initialBudget.transmissionScale;
       gl.setClearColor("#dceaf0");
-    }}><Content {...props} touchViewport={nativeViewport} /></Canvas>;
+    }}><Content {...props} hints={hints} touchViewport={nativeViewport} /></Canvas>;
 }

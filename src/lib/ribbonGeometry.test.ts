@@ -21,3 +21,12 @@ test("glass sections preserve the complete ribbon without visible seams", () => 
   source.dispose();
   sections.forEach(section => section.dispose());
 });
+
+test("opaque half-turn batches keep the remaining partial turn and all its triangles", () => {
+  const source = createRibbonGeometry(5.7, 2.25, 2.25);
+  const sections = createRibbonSections(5.7, 2.25, 2.25, 96);
+  assert.equal(sections.length, 5);
+  assert.equal(sections.reduce((sum, section) => sum + section.getIndex()!.count, 0), source.getIndex()!.count);
+  source.dispose();
+  sections.forEach(section => section.dispose());
+});

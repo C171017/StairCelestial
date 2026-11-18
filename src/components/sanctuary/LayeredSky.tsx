@@ -22,10 +22,10 @@ class OptionalEffectsBoundary extends Component<{ children: ReactNode; onError: 
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function LayeredSky({ paused=false, timeOverride=null, atmosphere, reflectionScene, exporter, onReady, study="none", deferEffects=false, effectsEnabled=true }: { paused?:boolean;timeOverride?:number|null;atmosphere?:RefObject<SanctuaryAtmosphere>;reflectionScene?:RefObject<THREE.Scene|null>;exporter?:RefObject<((progress:(value:string)=>void)=>Promise<void>)|null>;onReady?:()=>void;study?:SkyStudy;deferEffects?:boolean;effectsEnabled?:boolean }) {
+export function LayeredSky({ mobile=false, paused=false, timeOverride=null, atmosphere, reflectionScene, exporter, onReady, study="none", deferEffects=false, effectsEnabled=true }: { mobile?:boolean;paused?:boolean;timeOverride?:number|null;atmosphere?:RefObject<SanctuaryAtmosphere>;reflectionScene?:RefObject<THREE.Scene|null>;exporter?:RefObject<((progress:(value:string)=>void)=>Promise<void>)|null>;onReady?:()=>void;study?:SkyStudy;deferEffects?:boolean;effectsEnabled?:boolean }) {
   const {gl,size,camera} = useThree();
   const rendererRatio = useThree(state => state.viewport.dpr);
-  const artwork=useCloudArtwork();
+  const artwork=useCloudArtwork(mobile);
   const hasMotion=study!=="none"&&study!=="light";
   const [motionReady,setMotionReady]=useState(false);
   const handleMotionReady=useCallback(()=>setMotionReady(true),[]);
@@ -71,8 +71,9 @@ export function LayeredSky({ paused=false, timeOverride=null, atmosphere, reflec
     reflectionScene.current = skyScene;
     return () => { if (reflectionScene.current === skyScene) reflectionScene.current = null; };
   }, [cloudsReady, plateReady, deferEffects, hasMotion, motionReady, reflectionScene, skyScene]);
-  // Preserve the source detail through the entire Retina compositing path.
-  const ratio=Math.min(rendererRatio,2);
+  // Render soft distant clouds at CSS resolution on touch screens. The marble,
+  // glass edges and control still use the adaptive foreground resolution.
+  const ratio=Math.min(rendererRatio, mobile ? 1 : 2);
   const target=useFBO(Math.round(size.width*ratio),Math.round(size.height*ratio),{
     // Every sky material disables depth writes and painter order composes its
     // clouds. A depth attachment would be cleared but never contain a surface.

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONTROL_ENTRANCE_SECONDS, CONTROL_SHAPE_FORMED_SECONDS, entranceTurnProgress, sampleControlEntrance } from "./controlEntrance";
+import { advanceControlEntranceTime, CONTROL_EYE_DISSOLVE_SECONDS, CONTROL_ENTRANCE_SECONDS, CONTROL_SHAPE_FORMED_SECONDS, entranceTurnProgress, sampleControlEntrance } from "./controlEntrance";
 
 test("the iris keeps shaping and moving from the eye handoff with no intermediate hold", () => {
-  const early = sampleControlEntrance(0.5);
+  const early = sampleControlEntrance(CONTROL_EYE_DISSOLVE_SECONDS / 2);
   assert.ok(early.reveal > 0 && early.reveal < 1);
   assert.ok(early.turn > 0);
   assert.ok(early.travel > 0);
@@ -35,7 +35,7 @@ test("spin accelerates from a visible crawl and decelerates to rest without reve
 });
 
 test("phase boundaries do not jump the sculpture", () => {
-  for (const boundary of [0, 0.85, CONTROL_SHAPE_FORMED_SECONDS, CONTROL_ENTRANCE_SECONDS]) {
+  for (const boundary of [0, CONTROL_EYE_DISSOLVE_SECONDS, CONTROL_SHAPE_FORMED_SECONDS, CONTROL_ENTRANCE_SECONDS]) {
     const before = sampleControlEntrance(boundary - 0.0001);
     const after = sampleControlEntrance(boundary + 0.0001);
     for (const key of ["turn", "travel", "reveal", "shapeMorph"] as const) {
@@ -53,4 +53,14 @@ test("reduced motion arrives without spin or an animated shape transition", () =
   assert.equal(reduced.travel, 1);
   assert.equal(reduced.reveal, 1);
   assert.equal(reduced.shapeMorph, 1);
+});
+
+test("late assets keep the control moving toward the formed pose and release the remaining rise", () => {
+  let elapsed = 0;
+  for (let i = 0; i < 600; i++) elapsed = advanceControlEntranceTime(elapsed, 1 / 60, false);
+  assert.ok(elapsed > 0.99 * CONTROL_SHAPE_FORMED_SECONDS && elapsed <= CONTROL_SHAPE_FORMED_SECONDS);
+  const resumed = advanceControlEntranceTime(elapsed, 4, true);
+  assert.ok(resumed > elapsed && resumed - elapsed <= 0.081);
+  for (let i = 0; i < 180; i++) elapsed = advanceControlEntranceTime(elapsed, 1 / 60, true);
+  assert.equal(elapsed, CONTROL_ENTRANCE_SECONDS);
 });

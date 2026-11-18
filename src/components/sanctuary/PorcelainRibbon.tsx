@@ -7,8 +7,8 @@ import { applyMineralFinish, applyFinishEnvironment } from "@/lib/mineralFinish"
 import { useStoneTextures } from "./useStoneTextures";
 
 /** Softly polished white marble with mineral detail beneath a quiet reflection. */
-export function PorcelainRibbon({ sections, cycle }: { sections: THREE.BufferGeometry[]; cycle: number }) {
-  const textures = useStoneTextures();
+export function PorcelainRibbon({ sections, cycle, mobileArtwork }: { mobileArtwork: boolean; sections: THREE.BufferGeometry[]; cycle: number }) {
+  const textures = useStoneTextures(mobileArtwork);
   const stoneOffset = useMemo(() => new THREE.Vector3(), []);
   useLayoutEffect(() => { stoneOffset.y = cycle * RIBBON_PITCH; }, [cycle, stoneOffset]);
   const material = useMemo(() => {

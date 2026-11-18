@@ -3,7 +3,8 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { spiralControlAnchor } from "./spiralControlAnchor";
 import { createRibbonFocus, advanceRibbonFocus } from "./ribbonFocus";
-import { getPhoneFraming, getRibbonCameraZoom, ribbonOrbitPosition } from "./ribbonOrbit";
+import { createRibbonGeometry, RIBBON_PITCH, RIBBON_RADIUS, RIBBON_TURNS, RIBBON_WIDTH } from "./ribbonGeometry";
+import { getPhoneFraming, getRibbonCameraZoom, ORBIT_FOV, ribbonOrbitPosition } from "./ribbonOrbit";
 
 test("the control stays on the transformed spiral axis at camera height throughout focus and return", () => {
   const point = new THREE.Vector3();
@@ -97,7 +98,7 @@ test("closer phone framing follows the short side and blends into tablet framing
     const portrait = getRibbonCameraZoom(width, height, height + 200, amount) * (height + 200);
     const landscape = getRibbonCameraZoom(height, width, width + 200, amount) * (width + 200);
     assert.ok(Math.abs(portrait - landscape) < 1e-9);
-    assert.ok(Math.abs(portrait / width - 1.36) < 1e-9);
+    assert.ok(Math.abs(portrait / width - 1.10) < 1e-9);
   }
   assert.equal(getPhoneFraming(590, 950, true), 0.5);
   assert.equal(getPhoneFraming(740, 950, true), 0);
@@ -107,5 +108,45 @@ test("closer phone framing follows the short side and blends into tablet framing
     const zoom = getRibbonCameraZoom(width, 1133, 1333, getPhoneFraming(width, 1133, true));
     assert.ok(zoom >= lastZoom, `widening at ${width}px should not shrink the scene`);
     lastZoom = zoom;
+  }
+});
+
+test("the visible spiral fits between the phone's side edges while orbiting and scrolling", () => {
+  const ribbon = createRibbonGeometry(RIBBON_RADIUS, RIBBON_WIDTH, RIBBON_TURNS);
+  const positions = ribbon.getAttribute("position");
+  const camera = new THREE.PerspectiveCamera(ORBIT_FOV, 1, 0.1, 2400);
+  const worldToClip = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+
+  try {
+    for (const [width, height] of [[320, 568], [390, 844], [420, 912], [440, 1100], [912, 420]]) {
+      const canvasHeight = height + 200;
+      const visibleHalfHeight = height / canvasHeight;
+      camera.aspect = width / canvasHeight;
+      camera.zoom = getRibbonCameraZoom(width, height, canvasHeight, getPhoneFraming(width, height, true));
+      camera.updateProjectionMatrix();
+
+      let widest = 0;
+      for (let step = 0; step < 24; step++) {
+        camera.position.copy(ribbonOrbitPosition(step / 24));
+        camera.lookAt(0, 0, 0);
+        camera.updateMatrixWorld();
+        worldToClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        for (const phase of [0, 0.25, 0.5, 0.75]) {
+          for (let vertex = 0; vertex < positions.count; vertex++) {
+            point.fromBufferAttribute(positions, vertex);
+            point.y -= phase * RIBBON_PITCH;
+            point.applyMatrix4(worldToClip);
+            if (Math.abs(point.y) <= visibleHalfHeight && Math.abs(point.z) < 1) {
+              widest = Math.max(widest, Math.abs(point.x));
+            }
+          }
+        }
+      }
+      const sideMarginPx = (1 - widest) * width / 2;
+      assert.ok(sideMarginPx >= 2, `${width}x${height} has a ${sideMarginPx.toFixed(1)}px side margin`);
+    }
+  } finally {
+    ribbon.dispose();
   }
 });

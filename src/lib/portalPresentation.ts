@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import type { DoorAperture } from "./doorAperture";
-import type { DoorSupport } from "./doorSupport";
+import { doorRotation, type DoorSupport } from "./doorSupport";
 
 /** Nine points inside the actual opening, including concave/narrow waists. */
 export function doorPresentationSamples(support: DoorSupport, aperture: DoorAperture) {
   const samples: THREE.Vector3[] = [];
-  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), support.yaw);
+  const rotation = new THREE.Quaternion().setFromEuler(doorRotation(support));
   for (const row of [0.18, 0.5, 0.82]) {
     const y = THREE.MathUtils.lerp(aperture.bounds.min.y, aperture.bounds.max.y, row);
     const crossings = aperture.segments.filter(({ a, b }) => (a.y > y) !== (b.y > y))
@@ -26,6 +26,7 @@ export function doorPresentationSamples(support: DoorSupport, aperture: DoorAper
 /** Reused ray resources; callers sample a bounded set on a staggered cadence. */
 export function createPortalOcclusionProbe() {
   const ray = new THREE.Raycaster();
+  ray.firstHitOnly = true;
   const direction = new THREE.Vector3();
   const hits: THREE.Intersection[] = [];
   return (obstacle: THREE.Object3D, camera: THREE.Vector3, samples: THREE.Vector3[]) => {

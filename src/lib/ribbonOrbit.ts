@@ -11,6 +11,7 @@ export function syncRibbonOrbit(motion: RibbonMotionSnapshot, orbit: RibbonMotio
 
 export const ORBIT_RADIUS = 24;
 export const ORBIT_HEIGHT = 5.2;
+export const ORBIT_FOV = 42;
 
 /** Blend out the phone framing as a touch viewport opens toward tablet size. */
 export function getPhoneFraming(viewportWidth: number, viewportHeight: number, touchViewport: boolean) {
@@ -20,7 +21,8 @@ export function getPhoneFraming(viewportWidth: number, viewportHeight: number, t
 /** Frame against the shorter side so rotation preserves object sizes. */
 export function getRibbonCameraZoom(viewportWidth: number, viewportHeight: number, canvasHeight: number, phoneFraming = 0) {
   const shortSide = Math.min(viewportWidth, viewportHeight);
-  return shortSide / canvasHeight * (1 + 0.36 * phoneFraming);
+  // Leave room for the outer edge of the spiral at the widest orbit angles.
+  return shortSide / canvasHeight * (1 + 0.10 * phoneFraming);
 }
 
 /** Wrap only the trigonometric input, never the accumulated navigation state. */

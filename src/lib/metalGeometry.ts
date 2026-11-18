@@ -24,3 +24,21 @@ export function addMetalTangents(geometry: THREE.BufferGeometry, contour = false
   geometry.setAttribute("tangent", new THREE.BufferAttribute(tangents, 4));
   return geometry;
 }
+
+const doorContours = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** Recycled occurrences borrow the same immutable contour buffers as their
+ * siblings. The loader geometry owns the lifetime of its decorated copy. */
+export function getDoorContourGeometry(source: THREE.BufferGeometry) {
+  const cached = doorContours.get(source);
+  if (cached) return cached;
+  const contour = addMetalTangents(source.clone(), true);
+  doorContours.set(source, contour);
+  const release = () => {
+    source.removeEventListener("dispose", release);
+    doorContours.delete(source);
+    contour.dispose();
+  };
+  source.addEventListener("dispose", release);
+  return contour;
+}

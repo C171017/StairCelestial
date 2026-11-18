@@ -7,7 +7,7 @@ import type { SanctuaryAtmosphere } from "@/lib/sanctuaryAtmosphere";
 import { usePortfolioStore } from "@/lib/store";
 
 /** Anchored distant banks with independent wind layers and coordinated light. */
-export function OrbitSky({ onReady, atmosphere, reflectionScene }: { onReady?: () => void; atmosphere?: RefObject<SanctuaryAtmosphere>; reflectionScene?: RefObject<THREE.Scene|null> } = {}) {
+export function OrbitSky({ onReady, mobile, atmosphere, reflectionScene }: { mobile?: boolean; onReady?: () => void; atmosphere?: RefObject<SanctuaryAtmosphere>; reflectionScene?: RefObject<THREE.Scene|null> } = {}) {
   const phase = usePortfolioStore(state => state.introPlayPhase);
-  return <LayeredSky study="all" deferEffects effectsEnabled={phase!=="hidden"} onReady={onReady} atmosphere={atmosphere} reflectionScene={reflectionScene}/>;
+  return <LayeredSky mobile={mobile} study="all" deferEffects effectsEnabled={phase!=="hidden"} onReady={onReady} atmosphere={atmosphere} reflectionScene={reflectionScene}/>;
 }
