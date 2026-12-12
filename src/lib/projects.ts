@@ -1,47 +1,49 @@
+import type { DoorStudy } from "./doorStudies";
+
 export type Project = {
   id: string;
   title: string;
-  description: string;
-  previewImage: string;
   url: string;
-  doorIndex: number;
+  door: DoorStudy["id"];
+  model: string;
 };
 
+// Only assigned doors enter the ribbon. To restore Hourglass, assign
+// door: "hourglass" to a project here. All studies keep their original GLBs.
 export const projects: Project[] = [
   {
-    id: "music",
-    title: "Music",
-    description: "music.c171017.com",
-    previewImage: "/previews/project-alpha.svg",
-    url: "https://music.c171017.com",
-    doorIndex: 0,
-  },
-  {
-    id: "jazztree",
-    title: "JazzTree",
-    description: "jazztree.c171017.com",
-    previewImage: "/previews/project-beta.svg",
-    url: "https://jazztree.c171017.com",
-    doorIndex: 1,
+    id: "ria",
+    title: "Ria (Realtime Input Assistant)",
+    url: "https://ria.cool",
+    door: "melt",
+    model: "ria",
   },
   {
     id: "guanchang",
-    title: "Guanchang",
-    description: "guanchang.me",
-    previewImage: "/previews/project-gamma.svg",
+    title: "Chinese Politics Atlas",
     url: "https://guanchang.me",
-    doorIndex: 2,
+    door: "fault",
+    model: "chamber",
   },
   {
-    id: "columbia-network",
-    title: "Columbia-Barnard Network",
-    description: "Six degrees social network visualization.",
-    previewImage: "/previews/project-delta.svg",
-    url: "https://c171017.github.io/Social-Network-Columbia-Barnard/",
-    doorIndex: 3,
+    id: "phi102",
+    title: "Interactive Philosophy Visual Novel",
+    url: "https://phi102.c171017.com",
+    door: "cloud",
+    model: "sowatt",
+  },
+  {
+    id: "manga-lab",
+    title: "Manga Lab",
+    url: "https://ecs174.c171017.com",
+    door: "orbit",
+    model: "manga",
+  },
+  {
+    id: "debony",
+    title: "Debony — Material Company Homepage",
+    url: "https://debony.co",
+    door: "seed",
+    model: "ceramics",
   },
 ];
-
-export function getProjectByDoorIndex(doorIndex: number): Project | undefined {
-  return projects.find((p) => p.doorIndex === doorIndex);
-}

@@ -4,8 +4,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { apertureContainsRectangle, fitProjectToDoor, getDoorAperture, PROJECT_FRAME_CLEARANCE } from "./doorAperture";
-import { doorStudies } from "./doorStudies";
-import { projectIndexForDoor, sanctuaryProjects } from "./sanctuaryContent";
+import { sanctuaryProjects } from "./sanctuaryContent";
 
 async function loadModel(path: string) {
   const buffer = await readFile(new URL(`../../public/models/${path}.glb`, import.meta.url));
@@ -13,19 +12,18 @@ async function loadModel(path: string) {
 }
 
 test("each exported project fits its actual door contour with clearance, centered behind the glass", async () => {
-  for (const study of doorStudies) {
-    const project = sanctuaryProjects[projectIndexForDoor(study.id)];
+  for (const project of sanctuaryProjects) {
+    const { study } = project;
     const door = await loadModel(`doors/${study.id}`);
     const model = await loadModel(`sanctuary/${project.model}`);
-    if (project.model === "music") model.rotateX(0.65);
     const aperture = getDoorAperture(door);
-    const bounds = new THREE.Box3().setFromObject(model);
+    const bounds = new THREE.Box3().setFromObject(model, true);
     const size = bounds.getSize(new THREE.Vector3());
     const fit = fitProjectToDoor(bounds, aperture);
     assert.ok(fit.scale > 0.04, `${study.id} retains a visible object`);
     model.scale.multiplyScalar(fit.scale);
     model.position.copy(fit.position);
-    const placed = new THREE.Box3().setFromObject(model);
+    const placed = new THREE.Box3().setFromObject(model, true);
     const center = placed.getCenter(new THREE.Vector3());
     assert.ok(Math.abs(center.x - aperture.center.x) < 1e-6, study.id);
     assert.ok(Math.abs(center.y - aperture.center.y) < 1e-6, study.id);

@@ -13,8 +13,8 @@ import { advanceRibbonFocus, createRibbonFocus } from "@/lib/ribbonFocus";
 import { getDoorAperture } from "@/lib/doorAperture";
 import { chooseRibbonFocusSide } from "@/lib/ribbonFocusVisibility";
 import { createRibbonSections, RIBBON_PITCH, RIBBON_RADIUS, RIBBON_TURNS, RIBBON_WIDTH } from "@/lib/ribbonGeometry";
-import { sanctuaryProjects, projectIndexForDoor } from "@/lib/sanctuaryContent";
-import { doorStudies, doorModelUrl } from "@/lib/doorStudies";
+import { sanctuaryProjects } from "@/lib/sanctuaryContent";
+import { doorModelUrl } from "@/lib/doorStudies";
 import { doorPlacement, doorShapeIndex } from "@/lib/doorPlacement";
 import { ORBIT_FOV, ORBIT_HEIGHT, ORBIT_RADIUS, ribbonOrbitAngle } from "@/lib/ribbonOrbit";
 import { IntroSceneReveal } from "@/components/scene/IntroSceneReveal";
@@ -35,7 +35,7 @@ const FOCUS_POSITION = { x: 0, y: 2.3, z: 4.2 };
 const FOCUS_CAMERA = new THREE.Vector3(0, ORBIT_HEIGHT, ORBIT_RADIUS);
 const FOCUS_SCALE = 1.7;
 
-const doorModelUrls = doorStudies.map(doorModelUrl);
+const doorModelUrls = sanctuaryProjects.map(project => doorModelUrl(project.study));
 
 export type Selection = { index: number; turn: number; occurrence: number };
 type Props = {
@@ -122,7 +122,7 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
   const doors = useMemo(() => slots.map(slot => {
     const occurrence = slot + cycle * 3;
     const placement = doorPlacement(occurrence, arrangementSeed);
-    const studyIndex = doorShapeIndex(occurrence, doorStudies.length, arrangementSeed);
+    const studyIndex = doorShapeIndex(occurrence, sanctuaryProjects.length, arrangementSeed);
     const support = fitDoorSupport({ ...placement, turn: placement.turn - cycle }, bases[studyIndex], RIBBON_RADIUS, RIBBON_WIDTH, false, true);
     const presentationSamples = doorPresentationSamples(support, apertures[studyIndex]);
     return { slot, occurrence, placement, studyIndex, support, presentationSamples, anchor: doorLocalToRibbon(support, new THREE.Vector3(0, 1.45, 0)) };
@@ -159,17 +159,17 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
   return <group ref={transform}><group ref={scrollGroup} position={[0, -(motion.current.position - cycle) * RIBBON_PITCH, 0]}>
     <PorcelainRibbon mobileArtwork={mobileArtwork} sections={focusObstacle.sections} cycle={cycle} />
     {doors.map(({ occurrence, placement, studyIndex, support, presentationSamples }) => {
-      const index = projectIndexForDoor(doorStudies[studyIndex].id);
+      const project = sanctuaryProjects[studyIndex];
       const selected = selection?.occurrence === occurrence;
       // Preserve animation and material state when an occurrence moves to a
       // new pool slot. Modulo IDs stay unique across the contiguous pool.
       const maskId = ((occurrence % slots.length) + slots.length) % slots.length + 1;
       return <group key={occurrence} position={support.position} rotation={doorRotation(support)} scale={support.scale}>
-        <ProjectArtifact doorScene={doorModels[studyIndex].scene} aperture={apertures[studyIndex]} focusSide={focusSide} maskId={maskId} study={doorStudies[studyIndex]} project={sanctuaryProjects[index]} selected={selected} enabled={active && (!selection || selected)} dimmed={!!selection && !selected}
+        <ProjectArtifact doorScene={doorModels[studyIndex].scene} aperture={apertures[studyIndex]} focusSide={focusSide} maskId={maskId} study={project.study} project={project} selected={selected} enabled={active && (!selection || selected)} dimmed={!!selection && !selected}
           presentation={{ obstacle: focusObstacle.group, root: scrollGroup, samples: presentationSamples, phoneFraming }}
           compact={compact} onSelect={() => {
-            if (selected) window.open(sanctuaryProjects[index].url, "_blank", "noopener,noreferrer");
-            else onSelect({ index, turn: placement.turn, occurrence });
+            if (selected) window.open(project.url, "_blank", "noopener,noreferrer");
+            else onSelect({ index: studyIndex, turn: placement.turn, occurrence });
           }} />
       </group>;
     })}

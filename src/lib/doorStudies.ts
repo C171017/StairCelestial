@@ -1,6 +1,6 @@
 import palette from "./doorPalette.json";
 
-/** Shape definitions; permanent project identities are mapped in sanctuaryContent. */
+/** Complete shape library, including studies not currently assigned in projects.ts. */
 export const doorStudies = [
   { id: "melt", number: "01", name: "Melt", note: "An arch softened by an impossible tide.", tint: palette.doors.melt.color, angle: -0.16 },
   { id: "seed", number: "02", name: "Seed", note: "A tilted seed, holding color within its husk.", tint: palette.doors.seed.color, angle: 0.13 },

@@ -39,6 +39,18 @@ test("focus chooses the unobstructed face and retains the front on a clear tie",
   obstacle.geometry.dispose(); obstacle.material.dispose();
 });
 
+test("a clear atlas door faces outward so the central play control stays behind it", async () => {
+  const door = await loadDoor("fault");
+  const support = fitDoorSupport(doorPlacement(0), getDoorBase(door), 5.7, 2.25, false, true);
+  const aperture = getDoorAperture(door);
+  support.position.set(0, 0, 5.7);
+  support.yaw = Math.PI;
+  const ribbon = new THREE.Group();
+  assert.equal(chooseRibbonFocusSide(ribbon, support, aperture, options).side, -1);
+  support.yaw = 0;
+  assert.equal(chooseRibbonFocusSide(ribbon, support, aperture, options).side, 1);
+});
+
 test("both obstructed faces select the smaller obstruction", async () => {
   const model = await loadDoor("hourglass");
   const support = fitDoorSupport(doorPlacement(0), getDoorBase(model), 5.7, 2.25, false);

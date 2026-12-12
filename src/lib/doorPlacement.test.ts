@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { doorPlacement, doorShapeIndex, MIN_DOOR_TURN_GAP, MAX_DOOR_TURN_GAP, DOOR_ANGLES_DEG } from "./doorPlacement";
-import { doorStudies } from "./doorStudies";
-import { projectIndexForDoor, sanctuaryProjects } from "./sanctuaryContent";
+import { sanctuaryProjects } from "./sanctuaryContent";
 import { ribbonPoint, RIBBON_PITCH } from "./ribbonGeometry";
 
 test("every sliding window contains all shapes before any repeat, across visits and cycle boundaries", () => {
-  for (const count of [1, 2, 3, doorStudies.length]) {
+  for (const count of [1, 2, 3, sanctuaryProjects.length]) {
     for (const seed of [0, 19, 81, 12345, 0xffffffff]) {
       for (const start of [-30000, -150, 0, 30000]) {
         const sequence = Array.from({ length: 150 }, (_, i) => doorShapeIndex(start + i, count, seed));
@@ -25,11 +24,10 @@ test("fixed shape order retains irregular gaps, including between repetitions of
     const placements = Array.from({ length: 120 }, (_, i) => doorPlacement(i - 60, seed));
     const gaps = placements.slice(1).map((p, i) => p.turn - placements[i].turn);
     assert.ok(Math.max(...gaps) - Math.min(...gaps) > 0.10);
-    // Six shapes at three doors per turn keeps matching silhouettes nearly
-    // two full turns apart, while the spatial arrangement does not loop.
-    for (let i = doorStudies.length; i < placements.length; i++) {
-      assert.ok(placements[i].turn - placements[i - doorStudies.length].turn >= 2 + MIN_DOOR_TURN_GAP - 1/3 - 1e-10);
-      assert.notEqual(placements[i].lateral, placements[i - doorStudies.length].lateral);
+    // Three doors per turn, with at most one gap of jitter per cycle.
+    for (let i = sanctuaryProjects.length; i < placements.length; i++) {
+      assert.ok(placements[i].turn - placements[i - sanctuaryProjects.length].turn >= (sanctuaryProjects.length - 1) / 3 + MIN_DOOR_TURN_GAP - 1e-10);
+      assert.notEqual(placements[i].lateral, placements[i - sanctuaryProjects.length].lateral);
     }
   }
 });
@@ -68,13 +66,13 @@ test("neighbor exclusion works with small shape collections and negative occurre
 
 test("new visit seeds change order and placement, while revisiting an occurrence restores it", () => {
   const occurrences = Array.from({ length: 120 }, (_, i) => i - 60);
-  const first = occurrences.map(i => ({ placement: doorPlacement(i, 19), shape: doorShapeIndex(i, 6, 19) }));
-  const second = occurrences.map(i => ({ placement: doorPlacement(i, 81), shape: doorShapeIndex(i, 6, 81) }));
+  const first = occurrences.map(i => ({ placement: doorPlacement(i, 19), shape: doorShapeIndex(i, sanctuaryProjects.length, 19) }));
+  const second = occurrences.map(i => ({ placement: doorPlacement(i, 81), shape: doorShapeIndex(i, sanctuaryProjects.length, 81) }));
   assert.ok(first.some((door, i) => door.shape !== second[i].shape));
   assert.ok(first.every((door, i) => door.placement.yaw !== second[i].placement.yaw));
   for (let i = occurrences.length - 1; i >= 0; i--) {
     assert.deepEqual(doorPlacement(occurrences[i], 19), first[i].placement);
-    assert.equal(doorShapeIndex(occurrences[i], 6, 19), first[i].shape);
+    assert.equal(doorShapeIndex(occurrences[i], sanctuaryProjects.length, 19), first[i].shape);
   }
 });
 
@@ -86,7 +84,7 @@ test("random shapes and placements survive pool recycling in both scroll directi
           const occurrence = slot + cycle * 3;
           const nextCycle = cycle + direction;
           const nextOccurrence = slot - direction * 3 + nextCycle * 3;
-          assert.equal(doorShapeIndex(occurrence, 6, seed), doorShapeIndex(nextOccurrence, 6, seed));
+          assert.equal(doorShapeIndex(occurrence, sanctuaryProjects.length, seed), doorShapeIndex(nextOccurrence, sanctuaryProjects.length, seed));
           const placement = doorPlacement(occurrence, seed);
           const old = ribbonPoint(placement.turn - cycle, 5.7 + placement.lateral * 2.25);
           const next = ribbonPoint(doorPlacement(nextOccurrence, seed).turn - nextCycle, 5.7 + placement.lateral * 2.25);
@@ -100,19 +98,20 @@ test("random shapes and placements survive pool recycling in both scroll directi
 });
 
 test("each shape always resolves to the same project, link, and sculpture across visits and occurrences", () => {
-  const expected = {
-    melt: ["music", "https://music.c171017.com", "music"],
-    seed: ["jazztree", "https://jazztree.c171017.com", "jazz"],
-    fault: ["guanchang", "https://guanchang.me", "atlas"],
-    hourglass: ["columbia-network", "https://c171017.github.io/Social-Network-Columbia-Barnard/", "network"],
-    cloud: ["music", "https://music.c171017.com", "music"],
-    orbit: ["jazztree", "https://jazztree.c171017.com", "jazz"],
+  const expected: Record<string, string[]> = {
+    melt: ["ria", "https://ria.cool", "ria"],
+    fault: ["guanchang", "https://guanchang.me", "chamber"],
+    cloud: ["phi102", "https://phi102.c171017.com", "sowatt"],
+    orbit: ["manga-lab", "https://ecs174.c171017.com", "manga"],
+    seed: ["debony", "https://debony.co", "ceramics"],
   };
+  assert.equal(sanctuaryProjects.length, Object.keys(expected).length);
+  assert.deepEqual(new Set(sanctuaryProjects.map(p => p.study.id)), new Set(Object.keys(expected)));
   for (const seed of [19, 81, 999]) {
     for (let occurrence = -100; occurrence < 100; occurrence++) {
-      const shape = doorStudies[doorShapeIndex(occurrence, doorStudies.length, seed)];
-      const project = sanctuaryProjects[projectIndexForDoor(shape.id)];
-      assert.deepEqual([project.id, project.url, project.model], expected[shape.id]);
+      const index = doorShapeIndex(occurrence, sanctuaryProjects.length, seed);
+      const project = sanctuaryProjects[index];
+      assert.deepEqual([project.id, project.url, project.model], expected[project.study.id]);
     }
   }
 });

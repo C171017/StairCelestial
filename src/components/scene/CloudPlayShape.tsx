@@ -47,6 +47,11 @@ export function CloudPlayShape({ playing, active, ribbonMotion, entrance, atmosp
   const bodyMaterial = useMemo(() => new THREE.MeshBasicMaterial({
     name: "DayNightMonochromeControl",
     color: "#000000",
+    // Open doors reserve nonzero stencil IDs for their sculptures. Keep the
+    // audio control on the spiral without drawing it through those openings.
+    stencilWrite: true,
+    stencilRef: 0,
+    stencilFunc: THREE.EqualStencilFunc,
     // Exact black/white endpoints must stay independent of colored lights,
     // reflections, exposure, and atmospheric fog.
     toneMapped: false,

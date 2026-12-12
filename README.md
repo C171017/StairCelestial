@@ -10,11 +10,19 @@ records the marble, directional metal and beveled platinum control refinements.
 satin-metal frames and restrained gold reveals. See the [updated handoff](docs/MATERIAL-BUILD-HANDOFF.md)
 and [actual website screenshots and validation](docs/validation/black-gold-marble/README.md).
 
-A personal portfolio carried by an endless softly polished white-marble ribbon above pearl clouds. Six sculptural glass portals float above it and cast soft moving shadows. Moving the ribbon and portals downward advances a continuous daylight–pink sunset–night–golden sunrise–daylight cycle; moving them upward reverses the clock. Idle drifting leaves that clock unchanged.
+A personal portfolio carried by an endless softly polished white-marble ribbon above pearl clouds. Five repeating glass portals float above it and cast soft moving shadows. Moving the ribbon and portals downward advances a continuous daylight–pink sunset–night–golden sunrise–daylight cycle; moving them upward reverses the clock. Idle drifting leaves that clock unchanged.
 
 The October 5 [material refinement](docs/TEXTURE-REFINEMENT.md) implements restrained marble veins, softly shaped reflections, blackened-metal outer frames and brushed-gold insets. It retains the local CC0 marble maps, floating B2 forms and tinted glass. The earlier ivory-frame trial is documented as history. Visual quality comes first; device optimization follows the accepted visual reference. Generated studies are labeled separately from actual browser captures.
 
-The current design pass uses six irregular framed glass slabs: Melt, Seed, Fault, Hourglass, Cloud, and Orbit. All six travel on the homepage ribbon. Visit `/door-studies` for a numbered comparison room, individual inspection, viewing-angle adjustment, and dissolve experiments. These are provisional shape studies; the six forms reuse the four existing project destinations until a final selection is made.
+Each cycle of the homepage ribbon shows five projects, each with its own glass shape and sculpture. The order varies by visit. All six original shapes remain available at `/door-studies`, including the unassigned pink Hourglass.
+
+| Project | Door | Sculpture |
+| --- | --- | --- |
+| Ria | Melt | Ria mascot |
+| Chinese Politics Atlas | Fault | Congress chamber |
+| Interactive Philosophy Visual Novel | Cloud | YYYY SOWATT |
+| Manga Lab | Orbit | Manga panel and pen |
+| Debony | Seed | Ceramic samples |
 
 The active design retains the floating B2 composition with its updated marble and metal finishes. Earlier glass-ribbon and celestial-staircase modules remain as references. [The porcelain implementation](docs/PORCELAIN-IMPLEMENTATION.md) preserves the October 4 geometry, lighting and interaction history; [current architecture](docs/ARCHITECTURE.md) describes the active renderer.
 
@@ -42,9 +50,11 @@ Audio starts on a completed tap/click so touch Safari receives user activation b
 
 ## Content and assets
 
-Project URLs remain in `src/lib/projects.ts`; display copy, model assignments, and social destinations are in `src/lib/sanctuaryContent.ts`.
+[The project list](src/lib/projects.ts) pairs titles and URLs with door IDs and sculpture filenames. To restore Hourglass, assign `door: "hourglass"` to a new project, add its GLB in `public/models/sanctuary/`, and update the expected lineup in [the placement tests](src/lib/doorPlacement.test.ts). Run `npm test` to check the fit and the cycle.
 
-The four sculptures are exported from [`blender/sanctuary-assets.blend`](blender/sanctuary-assets.blend). The reproducible builder is [`blender/build_sanctuary_assets.py`](blender/build_sanctuary_assets.py). Runtime GLBs are in `public/models/sanctuary/`. The sky keeps camera-independent painter order while complete cloud silhouettes drift at different depths: large banks move slowly beneath faster cirrus, sailing clouds, and mist. A shared atmospheric clock continuously grades the sky, clouds, lights and reflections between equally spaced peak moments. Textures are in `public/textures/sanctuary/layers/`: an 8K desktop cloud atlas and a 4K compact atlas, with WebP fallbacks. Original artwork and the 24K rendered reference are retained in `assets/sky/`. The door-study room keeps its flat 4K backdrop.
+[The portfolio Blender script](blender/build_portfolio_sculptures.py) exports the Ria mascot, congress chamber, YYYY SOWATT, manga panel and ceramics. The archived globe comes from [the original sculpture builder](blender/build_sanctuary_assets.py). Both use `public/models/sanctuary/`.
+
+The sky keeps camera-independent painter order while complete cloud silhouettes drift at different depths: large banks move slowly beneath faster cirrus, sailing clouds, and mist. A shared atmospheric clock continuously grades the sky, clouds, lights and reflections between equally spaced peak moments. Textures are in `public/textures/sanctuary/layers/`: an 8K desktop cloud atlas and a 4K compact atlas, with WebP fallbacks. Original artwork and the 24K rendered reference are retained in `assets/sky/`. The door-study room keeps its flat 4K backdrop.
 
 The crowned door geometry was exported from [`blender/door-studies-pearl.blend`](blender/door-studies-pearl.blend) by [`blender/build_door_studies.py`](blender/build_door_studies.py); the current black-metal and gold materials are assigned at runtime. Six stationary slab GLBs live in `public/models/doors/` (about 1.99 MB total). Their coordinated glass colors are shared through `src/lib/doorPalette.json`. The earlier project sculptures and Blender scenes are preserved. Shape descriptions and reference links are in [the door study notes](docs/DOOR-STUDIES.md).
 

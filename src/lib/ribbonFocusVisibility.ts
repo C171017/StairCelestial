@@ -47,8 +47,13 @@ export function chooseRibbonFocusSide(
       ray.set(camera, direction.normalize());
       if (ray.intersectObject(ribbon, true).length) blocked++;
     }
-    return { side, blocked };
+    // The play control follows the central axis of the spiral. Prefer
+    // looking inward from outside the ribbon so it stays behind the project.
+    const acrossAxis = camera.x * support.position.x + camera.z * support.position.z < 0;
+    return { side, blocked, acrossAxis };
   });
-  // Keep the original front when the views are equally clear; never oscillate.
+  if (scores[0].blocked === scores[1].blocked && scores[0].acrossAxis && !scores[1].acrossAxis) {
+    return scores[1];
+  }
   return scores[1].blocked < scores[0].blocked ? scores[1] : scores[0];
 }
