@@ -23,15 +23,15 @@ export function SanctuaryExperience() {
 }
 
 function SanctuaryContent() {
-  const [ready, setReady] = useState(false);
+  const ready = usePortfolioStore(state => state.sceneBootstrapped);
   const phase = usePortfolioStore(state => state.introPlayPhase);
   const entered = phase === "active";
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const readyHandler = useCallback(() => { setReady(true); setFailed(false); usePortfolioStore.setState({ ribbonReady: true }); }, []);
-  const errorHandler = useCallback(() => { setFailed(true); setReady(false); usePortfolioStore.setState({ sceneBootstrapped: false, ribbonReady: false }); }, []);
+  const readyHandler = useCallback(() => { setFailed(false); usePortfolioStore.getState().setSceneBootstrapped(true); }, []);
+  const errorHandler = useCallback(() => { setFailed(true); usePortfolioStore.getState().setSceneBootstrapped(false); }, []);
   const retry = useCallback(() => {
     // A fresh visit also retries rejected dynamic-import and model promises.
     // Simply remounting Canvas would reuse those cached loader failures.

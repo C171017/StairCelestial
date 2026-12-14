@@ -5,7 +5,7 @@ import { usePortfolioStore } from "./store";
 
 test("effect replay preserves an entered scene and its one-shot readiness signal", async () => {
   const release = retainIntroSession();
-  usePortfolioStore.setState({ sceneBootstrapped: true, ribbonReady: true, introPlayPhase: "active", introMainOpacity: 1, introEpochMs: 42 });
+  usePortfolioStore.setState({ sceneBootstrapped: true, introPlayPhase: "active", introMainOpacity: 1, introEpochMs: 42 });
   release();
   const releaseReplay = retainIntroSession();
   await Promise.resolve();
@@ -16,7 +16,6 @@ test("effect replay preserves an entered scene and its one-shot readiness signal
   await Promise.resolve();
   assert.equal(usePortfolioStore.getState().introPlayPhase, "hidden");
   assert.equal(usePortfolioStore.getState().sceneBootstrapped, false);
-  assert.equal(usePortfolioStore.getState().ribbonReady, false);
   assert.equal(usePortfolioStore.getState().introMainOpacity, 0);
   assert.equal(usePortfolioStore.getState().introEpochMs, null);
 });

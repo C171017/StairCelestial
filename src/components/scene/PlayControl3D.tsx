@@ -523,9 +523,9 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
       if (phase !== "active") {
         const store = usePortfolioStore.getState();
         const reduced = reducedMotionRef.current;
-        riseTime.current = advanceControlEntranceTime(riseTime.current, delta, store.ribbonReady);
+        riseTime.current = advanceControlEntranceTime(riseTime.current, delta);
         entranceRef.current = sampleControlEntrance(riseTime.current, reduced);
-        if (phase === "entering" && store.ribbonReady) {
+        if (phase === "entering") {
           const opacity = reduced ? 1 : THREE.MathUtils.smoothstep(riseTime.current, CONTROL_SHAPE_FORMED_SECONDS, CONTROL_ENTRANCE_SECONDS);
           if (opacity !== store.introMainOpacity) store.setIntroReveal({ introMainOpacity: opacity });
           if (opacity === 1) {

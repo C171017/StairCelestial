@@ -55,12 +55,13 @@ test("reduced motion arrives without spin or an animated shape transition", () =
   assert.equal(reduced.shapeMorph, 1);
 });
 
-test("late assets keep the control moving toward the formed pose and release the remaining rise", () => {
+test("the entrance clock keeps the same pace through shape formation and clamps long pauses", () => {
   let elapsed = 0;
-  for (let i = 0; i < 600; i++) elapsed = advanceControlEntranceTime(elapsed, 1 / 60, false);
-  assert.ok(elapsed > 0.99 * CONTROL_SHAPE_FORMED_SECONDS && elapsed <= CONTROL_SHAPE_FORMED_SECONDS);
-  const resumed = advanceControlEntranceTime(elapsed, 4, true);
-  assert.ok(resumed > elapsed && resumed - elapsed <= 0.081);
-  for (let i = 0; i < 180; i++) elapsed = advanceControlEntranceTime(elapsed, 1 / 60, true);
-  assert.equal(elapsed, CONTROL_ENTRANCE_SECONDS);
+  for (let i = 1; i <= 144; i++) {
+    elapsed = advanceControlEntranceTime(elapsed, 1 / 60);
+    assert.ok(Math.abs(elapsed - i / 60) < 1e-10);
+  }
+  assert.equal(advanceControlEntranceTime(elapsed, 1), CONTROL_ENTRANCE_SECONDS);
+  assert.equal(advanceControlEntranceTime(0, 4), 0.08);
+  assert.equal(advanceControlEntranceTime(0.5, -1), 0.5);
 });

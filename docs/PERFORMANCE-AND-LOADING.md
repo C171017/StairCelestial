@@ -2,7 +2,15 @@
 
 Status: implemented and locally validated, October 6, 2026. The owner selected **Keep the current balance of detail and smoothness** after opening the preview. Physical low-end-device coverage remains unverified. See [implementation evidence](validation/performance-2026-10-06/README.md).
 
-## November 18 mobile tuning
+## December 13 startup
+
+An uncached desktop visit could decode and upload all three 4K marble maps while the control was moving. A traced live visit on an M4 Max recorded 215, 90 and 178 ms inside the three WebGL uploads. First draws also compiled extra shadow, transmission and question mark programs. The old clock slowed toward a stop when the ribbon was late.
+
+The homepage now preloads the matching texture set, decodes via ImageBitmap when available, spreads uploads across loading frames and issues a real draw behind the eye. The eye can stay up longer on a slow connection. Once the handoff begins, asset timing no longer adjusts the speed of the rise. Texture resolutions, glass and shadow quality are unchanged.
+
+With Playwright available to Node and Chrome installed, run `node scripts/check-startup.cjs https://c171017.com/ desktop 2` for first and repeat visits. Use `wide`, `phone`, `late` (3.5-second door delay) or `reduced` for other profiles. Compare the handoff time, worst frame interval and count of gaps over 34 ms. The timing window starts at the eye handoff and includes the first two seconds after the rise. Loading tasks are measured separately. Frame callbacks reflect browser scheduling, not physical display presentation.
+
+## November 18 mobile tuning (historical)
 
 The eye hands off when the core sky, its reflection, and the control shaders are ready. The ribbon and the six door models prepare in parallel. A ready scene takes 2.4 seconds to complete the rise, including the 0.42-second eye dissolve. If the ribbon is late, the control eases toward its formed pose and completes its rise and the world reveal after compilation. Reduced motion goes directly to the settled pose.
 

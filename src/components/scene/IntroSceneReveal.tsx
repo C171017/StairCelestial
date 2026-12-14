@@ -8,6 +8,7 @@ import { setIntroMaterialOpacity } from "@/lib/materialReveal";
 
 type IntroSceneRevealProps = {
   children: ReactNode;
+  warming?: boolean;
 };
 
 function applyObjectRevealOpacity(object: THREE.Object3D, opacity: number) {
@@ -21,7 +22,7 @@ function applyObjectRevealOpacity(object: THREE.Object3D, opacity: number) {
   });
 }
 
-export function IntroSceneReveal({ children }: IntroSceneRevealProps) {
+export function IntroSceneReveal({ children, warming = false }: IntroSceneRevealProps) {
   const groupRef = useRef<THREE.Group>(null);
   const lastOpacityRef = useRef(-1);
 
@@ -30,17 +31,17 @@ export function IntroSceneReveal({ children }: IntroSceneRevealProps) {
     if (!group) return;
 
     const opacity = usePortfolioStore.getState().introMainOpacity;
-    group.visible = opacity > 0.002;
+    group.visible = warming || opacity > 0.002;
     applyObjectRevealOpacity(group, opacity);
     lastOpacityRef.current = opacity;
-  }, [children]);
+  }, [children, warming]);
 
   useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
 
     const opacity = usePortfolioStore.getState().introMainOpacity;
-    group.visible = opacity > 0.002;
+    group.visible = warming || opacity > 0.002;
 
     if (opacity === lastOpacityRef.current) return;
     lastOpacityRef.current = opacity;

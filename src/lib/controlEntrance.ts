@@ -11,12 +11,10 @@ const smooth = (value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** While the ribbon prepares, ease toward the formed iris. Once the actual
- * world is ready, resume from the current pose on the next displayed frame. */
-export function advanceControlEntranceTime(elapsed: number, delta: number, worldReady: boolean) {
+/** Only start after the scene's first draw. Asset arrivals never change speed. */
+export function advanceControlEntranceTime(elapsed: number, delta: number) {
   const step = Math.min(Math.max(0, delta), 0.08);
-  const speed = worldReady ? 1 : clamp((CONTROL_SHAPE_FORMED_SECONDS - elapsed) / 0.4);
-  return Math.min(CONTROL_ENTRANCE_SECONDS, elapsed + step * speed);
+  return Math.min(CONTROL_ENTRANCE_SECONDS, elapsed + step);
 }
 
 /** Integral of a gentle base speed plus sin² acceleration, with a soft landing.

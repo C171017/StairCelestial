@@ -15,7 +15,6 @@ export function retainIntroSession() {
       if (owners.size || revision !== releasedAt) return;
       usePortfolioStore.setState({
         sceneBootstrapped: false,
-        ribbonReady: false,
         introEpochMs: null,
         introAtmosphereElapsed: 0,
         introPlayPhase: "hidden",

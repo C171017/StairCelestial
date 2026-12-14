@@ -39,12 +39,14 @@ function questionMarkGeometry() {
   }).center();
 }
 
-export function WorkControl3D({ ribbonMotion, atmosphere, ribbonFrame }: {
+export function WorkControl3D({ active, warming, ribbonMotion, atmosphere, ribbonFrame }: {
+  active: boolean;
+  warming: boolean;
   ribbonMotion: RefObject<RibbonMotionSnapshot>;
   atmosphere: RefObject<SanctuaryAtmosphere>;
   ribbonFrame: RefObject<THREE.Group | null>;
 }) {
-  const motion = useControlMotion(true, ribbonMotion, atmosphere);
+  const motion = useControlMotion(active, ribbonMotion, atmosphere);
   const geometry = useMemo(questionMarkGeometry, []);
   const anchor = useRef<THREE.Group>(null);
   const hover = useRef<THREE.Group>(null);
@@ -76,7 +78,7 @@ export function WorkControl3D({ ribbonMotion, atmosphere, ribbonFrame }: {
     if (!anchor.current || !mark.current || !face.current || !side.current) return;
     const { reduced, shade, sway } = motion.current;
     const step = Math.min(delta, 0.08);
-    entrance.current = reduced ? 1 : Math.min(1, entrance.current + step / 1.65);
+    if (active) entrance.current = reduced ? 1 : Math.min(1, entrance.current + step / 1.65);
     const reveal = THREE.MathUtils.smoothstep(entrance.current, 0, 0.85);
 
     // Two heights on the very same world axis, including during door focus.
@@ -98,7 +100,7 @@ export function WorkControl3D({ ribbonMotion, atmosphere, ribbonFrame }: {
     side.current.color.setRGB(edge, edge, edge, THREE.SRGBColorSpace);
     setLocalMaterialOpacity(face.current, reveal);
     setLocalMaterialOpacity(side.current, reveal);
-    mark.current.visible = reveal > 0;
+    mark.current.visible = warming || reveal > 0;
     const hidden = reveal < 0.35;
     if (link.current && link.current.hidden !== hidden) link.current.hidden = hidden;
   });
@@ -124,8 +126,8 @@ export function WorkControl3D({ ribbonMotion, atmosphere, ribbonFrame }: {
   return <group ref={anchor}>
     <group ref={hover}>
       <mesh ref={mark} geometry={geometry} visible={false}>
-        <meshBasicMaterial ref={face} attach="material-0" stencilWrite stencilRef={0} stencilFunc={THREE.EqualStencilFunc} fog={false} toneMapped={false} />
-        <meshBasicMaterial ref={side} attach="material-1" stencilWrite stencilRef={0} stencilFunc={THREE.EqualStencilFunc} fog={false} toneMapped={false} />
+        <meshBasicMaterial ref={face} attach="material-0" alphaHash stencilWrite stencilRef={0} stencilFunc={THREE.EqualStencilFunc} fog={false} toneMapped={false} />
+        <meshBasicMaterial ref={side} attach="material-1" alphaHash stencilWrite stencilRef={0} stencilFunc={THREE.EqualStencilFunc} fog={false} toneMapped={false} />
       </mesh>
     </group>
     <mesh ref={hit} visible={false} raycast={raycast}

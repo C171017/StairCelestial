@@ -21,7 +21,7 @@ import { IntroSceneReveal } from "@/components/scene/IntroSceneReveal";
 import { WorkControl3D } from "@/components/scene/WorkControl3D";
 import { PlayControl3D } from "@/components/scene/PlayControl3D";
 import { usePortfolioStore } from "@/lib/store";
-import { preloadStoneTextures } from "./useStoneTextures";
+import { preloadStoneTextures, useStoneTextures } from "./useStoneTextures";
 import { PorcelainRibbon } from "./PorcelainRibbon";
 import { ProjectArtifact } from "./ProjectArtifact";
 import { StudioLight } from "./SceneEnvironment";
@@ -30,6 +30,8 @@ import { OrbitCamera } from "./OrbitCamera";
 import { FLOATING_DOOR_COUNT, readReviewSeed } from "@/lib/floatingDoor";
 import { doorLocalToRibbon, doorRotation, fitDoorSupport, getDoorBase } from "@/lib/doorSupport";
 import { doorPresentationSamples, type PhonePortalFraming } from "@/lib/portalPresentation";
+import type { SanctuaryAtmosphere } from "@/lib/sanctuaryAtmosphere";
+import type { StoneTextures } from "@/lib/mineralFinish";
 import { AdaptiveQuality } from "./AdaptiveQuality";
 
 const FOCUS_POSITION = { x: 0, y: 2.3, z: 4.2 };
@@ -45,34 +47,55 @@ type Props = {
   onReady: () => void; onPlaceholder: (name: string) => void;
 };
 
-function Ready({ ready, target, onReady }: { ready: boolean; target: RefObject<THREE.Group | null>; onReady: () => void }) {
-  const { gl, scene, camera } = useThree();
+/** Compile the mounted scene, then actually draw it once behind the eye.
+ * compileAsync alone misses the shadow and glass transmission passes. */
+function useSceneWarmup(ready: boolean, onReady: () => void, textures: StoneTextures) {
+  const gl = useThree(state => state.gl);
+  const scene = useThree(state => state.scene);
+  const camera = useThree(state => state.camera);
+  const pending = useMemo(() => [textures.color, textures.roughness, textures.height], [textures]);
+  const uploaded = useRef(0);
   const compiled = useRef(false);
+  const [warming, setWarming] = useState(false);
+  const drawn = useRef(false);
   const sent = useRef(false);
   const [failure, setFailure] = useState<Error | null>(null);
   useEffect(() => {
-    const group = target.current;
-    if (!ready || !group || sent.current) return;
+    if (!ready || sent.current) return;
     let cancelled = false;
     compiled.current = false;
-    gl.compileAsync(group, camera, scene).then(() => {
+    gl.compileAsync(scene, camera).then(() => {
       if (!cancelled) compiled.current = true;
     }).catch((error: unknown) => {
       if (!cancelled) setFailure(error instanceof Error ? error : new Error("Scene preparation failed"));
     });
     return () => { cancelled = true; };
-  }, [ready, gl, scene, camera, target]);
+  }, [ready, gl, scene, camera]);
   useFrame(() => {
-    if (compiled.current && !sent.current) {
-      sent.current = true;
-      onReady();
+    if (sent.current) return;
+    // Upload one map per loading frame, overlapping shader compilation.
+    if (uploaded.current < pending.length) {
+      gl.initTexture(pending[uploaded.current++]);
+      return;
     }
+    if (!compiled.current) return;
+    if (!warming) { setWarming(true); return; }
+    // useFrame runs before the renderer. Wait until the next frame to release
+    // the eye so the first draw cannot consume any of the entrance clock.
+    if (!drawn.current) { drawn.current = true; return; }
+    sent.current = true;
+    setWarming(false);
+    onReady();
   });
   if (failure) throw failure;
-  return null;
+  return warming;
 }
 
-function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, phoneFraming, mobileArtwork }: Pick<Props, "active" | "selection" | "onSelect"> & {
+function RibbonWorld({
+  active, selection, onSelect, motion, orbit, ribbonFrame, phoneFraming, mobileArtwork, atmosphere, ready, onReady,
+}: Pick<Props, "active" | "selection" | "onSelect" | "onReady"> & {
+  ready: boolean;
+  atmosphere: RefObject<SanctuaryAtmosphere>;
   mobileArtwork: boolean;
   motion: RefObject<RibbonMotionSnapshot>;
   orbit: RefObject<RibbonMotionSnapshot>;
@@ -82,10 +105,11 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
   // Prepare every shape before entry so scrolling into another occurrence
   // cannot suspend the visible world.
   const doorModels = useGLTF(doorModelUrls);
+  const textures = useStoneTextures(mobileArtwork);
+  const warming = useSceneWarmup(ready, onReady, textures);
   const bases = useMemo(() => doorModels.map(model => getDoorBase(model.scene)), [doorModels]);
   const apertures = useMemo(() => doorModels.map(model => getDoorAperture(model.scene)), [doorModels]);
-  const { size } = useThree();
-  const compact = size.width < 650;
+  const compact = useThree(state => state.size.width < 650);
   const focusObstacle = useMemo(() => {
     // Opaque marble can batch half-turns while retaining every bevel and normal.
     const sections = createRibbonSections(RIBBON_RADIUS, RIBBON_WIDTH, RIBBON_TURNS, 96);
@@ -157,8 +181,8 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
     transform.current.rotation.set(focus.current.pitch, focus.current.yaw, 0);
     transform.current.quaternion.premultiply(viewRotation.setFromAxisAngle(up, focus.current.viewYaw));
   }, -0.5);
-  return <group ref={transform}><group ref={scrollGroup} position={[0, -(motion.current.position - cycle) * RIBBON_PITCH, 0]}>
-    <PorcelainRibbon mobileArtwork={mobileArtwork} sections={focusObstacle.sections} cycle={cycle} />
+  const ribbon = <group ref={transform}><group ref={scrollGroup} position={[0, -(motion.current.position - cycle) * RIBBON_PITCH, 0]}>
+    <PorcelainRibbon textures={textures} sections={focusObstacle.sections} cycle={cycle} />
     {doors.map(({ occurrence, placement, studyIndex, support, presentationSamples }) => {
       const project = sanctuaryProjects[studyIndex];
       const selected = selection?.occurrence === occurrence;
@@ -175,6 +199,10 @@ function RibbonWorld({ active, selection, onSelect, motion, orbit, ribbonFrame, 
       </group>;
     })}
   </group></group>;
+  return <>
+    <IntroSceneReveal warming={warming}>{ribbon}</IntroSceneReveal>
+    <WorkControl3D active={active} warming={warming} ribbonMotion={motion} atmosphere={atmosphere} ribbonFrame={ribbonFrame} />
+  </>;
 }
 
 function Content(props: Props & { touchViewport: boolean; hints: RenderQualityHints }) {
@@ -184,9 +212,6 @@ function Content(props: Props & { touchViewport: boolean; hints: RenderQualityHi
   const handleEnvironmentReady = useCallback(() => setEnvironmentReady(true), []);
   const ribbonFrame = useRef<THREE.Group>(null);
   const phoneFraming = useRef<PhonePortalFraming>({ amount: 0, canvasToViewportY: 1 });
-  const controlGroup = useRef<THREE.Group>(null);
-  const worldGroup = useRef<THREE.Group>(null);
-  const handleControlReady = useCallback(() => usePortfolioStore.getState().setSceneBootstrapped(true), []);
   const preparingInteriors = usePortfolioStore(state => state.introPlayPhase !== "hidden");
   const [mobileArtwork] = useState(() => props.touchViewport);
   useEffect(() => { preloadStoneTextures(mobileArtwork); }, [mobileArtwork]);
@@ -201,18 +226,14 @@ function Content(props: Props & { touchViewport: boolean; hints: RenderQualityHi
     <AdaptiveQuality enabled={active} hints={props.hints} />
     <OrbitCamera orbit={orbit} touchViewport={props.touchViewport} phoneFraming={phoneFraming} />
     <StudioLight mobile={mobileArtwork} atmosphere={atmosphere} reflectionScene={reflectionScene} onReady={handleEnvironmentReady} />
-    <group ref={controlGroup}><PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} /></group>
-    {active && <WorkControl3D ribbonMotion={motion} atmosphere={atmosphere} ribbonFrame={ribbonFrame} />}
+    <PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} />
     <Suspense fallback={null}>
       {/* Finish the immutable sky before allowing the entrance to reveal it. */}
       <OrbitSky mobile={mobileArtwork} onReady={handleSkyReady} atmosphere={atmosphere} reflectionScene={reflectionScene} />
-      <Ready target={controlGroup} ready={skyReady && environmentReady} onReady={handleControlReady} />
     </Suspense>
     <Suspense fallback={null}>
-      <group ref={worldGroup}><IntroSceneReveal>
-        <RibbonWorld {...props} motion={motion} orbit={orbit} ribbonFrame={ribbonFrame} phoneFraming={phoneFraming} mobileArtwork={mobileArtwork} />
-      </IntroSceneReveal></group>
-      <Ready target={worldGroup} ready={environmentReady} onReady={props.onReady} />
+      <RibbonWorld {...props} ready={skyReady && environmentReady} motion={motion} orbit={orbit}
+        ribbonFrame={ribbonFrame} phoneFraming={phoneFraming} mobileArtwork={mobileArtwork} atmosphere={atmosphere} />
     </Suspense>
   </>;
 }

@@ -4,12 +4,10 @@ import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import { acceleratedRaycast } from "three-mesh-bvh";
 import { RIBBON_PITCH } from "@/lib/ribbonGeometry";
-import { applyMineralFinish, applyFinishEnvironment } from "@/lib/mineralFinish";
-import { useStoneTextures } from "./useStoneTextures";
+import { applyMineralFinish, applyFinishEnvironment, type StoneTextures } from "@/lib/mineralFinish";
 
 /** Softly polished white marble with mineral detail beneath a quiet reflection. */
-export function PorcelainRibbon({ sections, cycle, mobileArtwork }: { mobileArtwork: boolean; sections: THREE.BufferGeometry[]; cycle: number }) {
-  const textures = useStoneTextures(mobileArtwork);
+export function PorcelainRibbon({ sections, cycle, textures }: { textures: StoneTextures; sections: THREE.BufferGeometry[]; cycle: number }) {
   const stoneOffset = useMemo(() => new THREE.Vector3(), []);
   useLayoutEffect(() => { stoneOffset.y = cycle * RIBBON_PITCH; }, [cycle, stoneOffset]);
   const material = useMemo(() => {
