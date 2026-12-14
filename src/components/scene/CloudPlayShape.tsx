@@ -3,7 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
-import { RIBBON_CRUISE_SPEED, type RibbonMotionSnapshot } from "@/lib/ribbonMotion";
+import { CONTROL_SPIN_AXIS, useControlMotion } from "@/hooks/useControlMotion";
+import type { RibbonMotionSnapshot } from "@/lib/ribbonMotion";
 import { type ControlEntrance } from "@/lib/controlEntrance";
 import { setLocalMaterialOpacity } from "@/lib/materialReveal";
 import { createPlayShapeGeometry } from "@/lib/playShapeGeometry";
@@ -21,8 +22,7 @@ export function CloudPlayShape({ playing, active, ribbonMotion, entrance, atmosp
   atmosphere?: RefObject<SanctuaryAtmosphere>;
 }) {
   const spinGroup = useRef<THREE.Group>(null);
-  const spinAngle = useRef(0);
-  const driftSpeed = useRef(0);
+  const motion = useControlMotion(active, ribbonMotion, atmosphere);
   const introMesh = useRef<THREE.Mesh>(null);
   const bodyMesh = useRef<THREE.Mesh>(null);
   const intro = useMemo(() => {
@@ -57,44 +57,22 @@ export function CloudPlayShape({ playing, active, ribbonMotion, entrance, atmosp
     toneMapped: false,
     fog: false,
   }), []);
-  const spinAxis = useMemo(() => new THREE.Vector3(0.25, 1, 0.12).normalize(), []);
   const shape = useMemo(createPlayShapeGeometry, []);
   const iris = useMemo(() => createIntroIrisGeometry(shape.geometry, PLAY_IRIS_LOCAL_RADIUS), [shape]);
   const progress = useRef(0);
-  const reducedMotion = useRef(false);
-  useEffect(() => {
-    const query = matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => { reducedMotion.current = query.matches; };
-    sync(); query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
   useEffect(() => () => {
     shape.geometry.dispose(); bodyMaterial.dispose();
   }, [shape, bodyMaterial]);
   useEffect(() => () => iris.dispose(), [iris]);
   useEffect(() => () => intro.material.dispose(), [intro]);
   useFrame((_, dt) => {
-    const phase = atmosphere?.current.solarPhase ?? 0;
-    // Noon -> midnight -> noon, with zero slope at both pure endpoints.
-    const shade = (1 - Math.cos(phase)) / 2;
+    const { shade, sway, reduced } = motion.current;
     bodyMaterial.color.setRGB(shade, shade, shade, THREE.SRGBColorSpace);
     intro.monochrome.value = shade;
     const p = entrance.current;
     intro.finishBlend.value = THREE.MathUtils.smoothstep(p.shapeMorph, 0.65, 1);
     const forming = p.shapeMorph < 1;
-    // Keep the full entrance turns, then let the settled sculpture sway within
-    // its three-quarter pose. Integrated phase changes speed smoothly without
-    // drifting into a face-on silhouette or snapping after a long session.
-    if (active && !reducedMotion.current) {
-      const ribbonSpeed = Math.abs(ribbonMotion?.current.velocity ?? 0);
-      const spinSpeed = 0.045 + 0.025 * ribbonSpeed / RIBBON_CRUISE_SPEED;
-      driftSpeed.current = THREE.MathUtils.damp(driftSpeed.current, spinSpeed, 0.8, Math.min(dt, 0.05));
-      spinAngle.current += Math.min(dt, 0.05) * driftSpeed.current;
-    }
-    if (spinGroup.current) {
-      const idleSway = Math.sin(spinAngle.current) * 0.26;
-      spinGroup.current.quaternion.setFromAxisAngle(spinAxis, reducedMotion.current ? 0 : entrance.current.turn + idleSway);
-    }
+    spinGroup.current?.quaternion.setFromAxisAngle(CONTROL_SPIN_AXIS, reduced ? 0 : p.turn + sway);
     if (introMesh.current) {
       introMesh.current.visible = forming;
       if (introMesh.current.morphTargetInfluences) introMesh.current.morphTargetInfluences[0] = p.shapeMorph;
@@ -108,7 +86,7 @@ export function CloudPlayShape({ playing, active, ribbonMotion, entrance, atmosp
     // Finish the iris-to-tetrahedron before responding to an early audio click.
     const target = playing && !forming ? 1 : 0;
     if (progress.current === target) return;
-    const next = reducedMotion.current ? target : THREE.MathUtils.damp(progress.current, target, 5.5, Math.min(dt, 0.05));
+    const next = reduced ? target : THREE.MathUtils.damp(progress.current, target, 5.5, Math.min(dt, 0.05));
     progress.current = Math.abs(target - next) < 0.001 ? target : next;
     shape.update(progress.current);
   });

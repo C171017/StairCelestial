@@ -536,6 +536,8 @@ export function PlayControl3D({ theme = "original", ribbonMotion, ribbonFrame, a
       } else if (entranceRef.current.travel < 1) {
         entranceRef.current = sampleControlEntrance(CONTROL_ENTRANCE_SECONDS, reducedMotionRef.current);
       }
+      // Once docked, keep the audio target clear of the question mark below.
+      if (hitRef.current) hitRef.current.scale.setScalar(phase === "active" ? 0.78 : 1);
       const entrance = entranceRef.current;
       // The intro matches the SVG after camera zoom. The settled control shares
       // the ribbon and portals' world scale and responsive projection.

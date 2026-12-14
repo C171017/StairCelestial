@@ -18,6 +18,7 @@ import { doorModelUrl } from "@/lib/doorStudies";
 import { doorPlacement, doorShapeIndex } from "@/lib/doorPlacement";
 import { ORBIT_FOV, ORBIT_HEIGHT, ORBIT_RADIUS, ribbonOrbitAngle } from "@/lib/ribbonOrbit";
 import { IntroSceneReveal } from "@/components/scene/IntroSceneReveal";
+import { WorkControl3D } from "@/components/scene/WorkControl3D";
 import { PlayControl3D } from "@/components/scene/PlayControl3D";
 import { usePortfolioStore } from "@/lib/store";
 import { preloadStoneTextures } from "./useStoneTextures";
@@ -201,6 +202,7 @@ function Content(props: Props & { touchViewport: boolean; hints: RenderQualityHi
     <OrbitCamera orbit={orbit} touchViewport={props.touchViewport} phoneFraming={phoneFraming} />
     <StudioLight mobile={mobileArtwork} atmosphere={atmosphere} reflectionScene={reflectionScene} onReady={handleEnvironmentReady} />
     <group ref={controlGroup}><PlayControl3D theme="cloud" anchorHeight={2.8} ribbonMotion={motion} ribbonFrame={ribbonFrame} atmosphere={atmosphere} /></group>
+    {active && <WorkControl3D ribbonMotion={motion} atmosphere={atmosphere} ribbonFrame={ribbonFrame} />}
     <Suspense fallback={null}>
       {/* Finish the immutable sky before allowing the entrance to reveal it. */}
       <OrbitSky mobile={mobileArtwork} onReady={handleSkyReady} atmosphere={atmosphere} reflectionScene={reflectionScene} />

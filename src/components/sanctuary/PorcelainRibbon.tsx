@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
+import { acceleratedRaycast } from "three-mesh-bvh";
 import { RIBBON_PITCH } from "@/lib/ribbonGeometry";
 import { applyMineralFinish, applyFinishEnvironment } from "@/lib/mineralFinish";
 import { useStoneTextures } from "./useStoneTextures";
@@ -36,7 +37,7 @@ export function PorcelainRibbon({ sections, cycle, mobileArtwork }: { mobileArtw
   }, []);
   useEffect(() => () => { material.dispose(); depth.material.dispose(); }, [material, depth]);
   return <group name="porcelain-ribbon">{sections.map((geometry, index) =>
-    <mesh key={index} geometry={geometry} material={material} castShadow receiveShadow
+    <mesh key={index} geometry={geometry} raycast={acceleratedRaycast} material={material} castShadow receiveShadow
       customDepthMaterial={depth.material} onBeforeShadow={() => { depth.coverage.value = material.opacity; }} />
   )}</group>;
 }
